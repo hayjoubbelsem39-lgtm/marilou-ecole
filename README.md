@@ -1,0 +1,71 @@
+# Marilou École
+
+Appli de suivi de l'instruction en famille de Marilou, à installer sur l'écran d'accueil
+(iPhone et Android).
+
+**Version 1 :**
+- 📅 **Calendrier** : activités prévues, ateliers Montessori (répétés chaque semaine) et thèmes (environ un toutes les 2 semaines) ;
+- 📓 **Journal** : ce qu'elle a fait au jour le jour, avec photos ;
+- ✅ **Compétences** : 3 niveaux (En cours / À confirmer / Acquis), avec l'historique de ses progrès.
+
+Quand on coche une activité comme faite, l'appli propose de l'écrire directement dans le journal.
+
+Tant que Supabase n'est pas relié (fichier `config.js` vide), l'appli fonctionne en
+**mode démo** : les données restent sur l'appareil.
+
+---
+
+## Mise en route (à faire une seule fois)
+
+### 1. Créer le projet Supabase
+1. Aller sur **supabase.com** → *Start your project* → se connecter (par exemple avec le compte GitHub).
+2. *New project* : nom `marilou-ecole`, choisir un mot de passe de base de données (le noter
+   quelque part), région **Europe (Paris ou Frankfurt)** → *Create new project*.
+3. Attendre 1 à 2 minutes que le projet soit prêt.
+
+### 2. Créer la base de données
+1. Menu de gauche → **SQL Editor** → *New query*.
+2. Copier-coller **tout** le contenu du fichier [`supabase/schema.sql`](supabase/schema.sql).
+3. Cliquer sur **Run**. Le message *Success* doit apparaître.
+
+### 3. Créer vos deux comptes et fermer les inscriptions
+1. Menu de gauche → **Authentication** → **Users** → *Add user* → *Create new user* :
+   e-mail + mot de passe, cocher **Auto Confirm User**. Recommencer pour le second compte.
+2. **Authentication** → **Sign In / Providers** : désactiver
+   **Allow new users to sign up**, puis *Save*. Ainsi, personne d'autre ne peut se créer un compte.
+
+### 4. Relier l'appli
+1. Menu de gauche → **Project Settings** → **API Keys** (ou bouton *Connect* en haut).
+2. Récupérer l'**adresse du projet** (`https://xxxx.supabase.co`) et la clé publique
+   (**anon public** ou **publishable**). ⚠️ Jamais la clé *service_role* / *secret*.
+3. Les écrire dans [`config.js`](config.js).
+
+Cette clé publique peut se trouver dans le code sans risque : sans compte, elle ne donne
+accès à rien.
+
+### 5. Installer sur les téléphones
+- **iPhone (Safari)** : ouvrir l'adresse de l'appli → bouton *Partager* → *Sur l'écran d'accueil*.
+- **Android (Chrome)** : ouvrir l'adresse → menu ⋮ → *Ajouter à l'écran d'accueil* / *Installer l'appli*.
+
+À la première connexion, l'appli demande votre prénom : il s'affiche à côté de ce que chacun note.
+
+---
+
+## Bon à savoir
+- La version gratuite de Supabase se met en pause après **7 jours sans utilisation**.
+  Il suffit alors de se connecter sur supabase.com et de cliquer sur *Restore project*.
+- Les photos sont réduites (1600 px maximum) avant l'envoi : 1 Go gratuit permet d'en
+  stocker plusieurs milliers.
+- Quand on revient dans l'appli, elle récupère automatiquement ce que l'autre a noté.
+  Menu ⋯ → *Actualiser* pour forcer la mise à jour.
+
+## Fichiers
+| Fichier | Rôle |
+|---|---|
+| `index.html` | la page de l'appli |
+| `app.js` | tout le fonctionnement |
+| `styles.css` | l'apparence |
+| `config.js` | adresse et clé Supabase |
+| `supabase/schema.sql` | création de la base de données et bilan de départ |
+| `sw.js`, `manifest.json`, `icones/` | installation sur l'écran d'accueil |
+| `lib/supabase.js` | bibliothèque Supabase (version 2.120.1) |

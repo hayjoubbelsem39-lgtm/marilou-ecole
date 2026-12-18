@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- Affichage plein écran quand l'appli est ajoutée à l'écran d'accueil -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Marilou École">
+  <meta name="theme-color" content="#faf6f0">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icones/icone-192.png">
+  <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <title>Marilou École</title>
+</head>
+<body>
+  <div id="app"><div class="ecran-chargement">Chargement…</div></div>
+
+  <!-- Réglages (adresse et clé Supabase) -->
+  <script src="config.js"></script>
+  <!-- Bibliothèque Supabase (stockage en ligne partagé) -->
+  <script src="lib/supabase.js"></script>
+  <!-- L'appli -->
+  <script src="app.js"></script>
+</body>
+</html>
