@@ -7,6 +7,6 @@
 // Tant que ces deux champs sont vides, l'appli fonctionne en MODE DÉMO :
 // les données restent uniquement sur l'appareil, pour essayer.
 window.MARILOU_CONFIG = {
-  supabaseUrl: "",
-  supabaseAnonKey: ""
+  supabaseUrl: "https://rlwwfobzhvdmolaagazw.supabase.co",
+  supabaseAnonKey: "sb_publishable_0EE18EcOQcBebWWio7Szmg_eWxfuZWy"
 };
