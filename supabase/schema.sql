@@ -77,6 +77,13 @@ create index historique_competence_idx on public.competences_historique (compete
 --  Les inscriptions libres sont désactivées dans les réglages Supabase
 --  (voir le README) : personne d'autre ne peut se créer un compte.
 -- =====================================================================
+-- Les nouveaux projets Supabase n'ouvrent plus les tables automatiquement :
+-- on autorise explicitement les personnes connectées (et elles seules).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+alter default privileges in schema public
+  grant select, insert, update, delete on tables to authenticated;
+
 alter table public.themes                 enable row level security;
 alter table public.activites              enable row level security;
 alter table public.journal                enable row level security;
