@@ -1,0 +1,1058 @@
+// =====================================================================
+//  MARILOU ÉCOLE : les parties de la version 2
+//  Emploi du temps, boîte à idées, arabe, Coran et duaa, audio.
+//  (Le socle, le calendrier, le journal et les compétences sont dans app.js.)
+// =====================================================================
+"use strict";
+
+const ARABE = /[\u0600-\u06FF]/;
+const JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+
+const TYPES_CRENEAU = {
+  atelier:  { label: "Atelier Montessori", court: "Atelier" },
+  loisir:   { label: "Loisir",             court: "Loisir" },
+  activite: { label: "Activité",           court: "Activité" },
+};
+
+const CATEGORIES_AUDIO = {
+  histoire:      { label: "Histoire",      pluriel: "Histoires",     emoji: "📖" },
+  comptine:      { label: "Comptine",      pluriel: "Comptines",     emoji: "🎵" },
+  recitation:    { label: "Récitation",    pluriel: "Récitations",   emoji: "🕌" },
+  prononciation: { label: "Prononciation", pluriel: "Prononciations", emoji: "🗣️" },
+  autre:         { label: "Autre",         pluriel: "Autres",        emoji: "🎧" },
+};
+
+// Récitations de Mishary Al-Afasy : deux sources, la 2e sert si la 1re ne répond pas
+function sourcesSourate(n) {
+  const nnn = String(n).padStart(3, "0");
+  return [
+    `https://server8.mp3quran.net/afs/${nnn}.mp3`,
+    `https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/${n}.mp3`,
+  ];
+}
+
+function niveauPastille(niveau) {
+  return niveau
+    ? `<span class="niv ${niveau}">${NIVEAUX[niveau].label}</span>`
+    : `<span class="niv vide">Pas commencée</span>`;
+}
+
+// =====================================================================
+//  AUDIO : lecteur, voix automatique, enregistreur
+// =====================================================================
+const LECTEUR = { audio: null, id: null, titre: "", boucle: false };
+
+function jouer(id, titre, sources) {
+  if (!LECTEUR.audio) {
+    LECTEUR.audio = new Audio();
+    ["play", "pause", "ended"].forEach((ev) => LECTEUR.audio.addEventListener(ev, majLecteur));
+  }
+  const a = LECTEUR.audio;
+  if (LECTEUR.id === id) {            // même son : pause / reprise
+    if (a.paused) a.play().catch(console.error); else a.pause();
+    return;
+  }
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  LECTEUR.id = id;
+  LECTEUR.titre = titre;
+  let i = 0;
+  a.onerror = () => {
+    i++;
+    if (i < sources.length) { a.src = sources[i]; a.play().catch(() => {}); return; }
+    toast("Impossible de lire ce son. Pas de connexion ?");
+    arreterLecture();
+  };
+  a.loop = LECTEUR.boucle;
+  a.src = sources[0];
+  a.play().catch(() => {});
+  majLecteur();
+}
+
+function arreterLecture() {
+  const a = LECTEUR.audio;
+  if (a) {
+    a.onerror = null;
+    a.pause();
+    a.removeAttribute("src");
+    a.load();
+  }
+  LECTEUR.id = null;
+  majLecteur();
+}
+
+// Petite barre de lecture au-dessus des onglets
+function majLecteur() {
+  const barre = $("#lecteur");
+  const enLecture = LECTEUR.id && LECTEUR.audio && !LECTEUR.audio.paused;
+  $$("[data-lecture]").forEach((b) => b.classList.toggle("en-lecture", !!enLecture && b.dataset.lecture === LECTEUR.id));
+  if (!barre) return;
+  document.body.classList.toggle("avec-lecteur", !!LECTEUR.id);
+  if (!LECTEUR.id) { barre.hidden = true; barre.innerHTML = ""; return; }
+  barre.hidden = false;
+  barre.innerHTML = `
+    <button type="button" class="btn-lecture" data-action="lecture-pause" aria-label="${enLecture ? "Pause" : "Lecture"}">${enLecture ? "❚❚" : "▶"}</button>
+    <span class="lecteur-titre">${esc(LECTEUR.titre)}</span>
+    <button type="button" class="btn-icone ${LECTEUR.boucle ? "actif" : ""}" data-action="lecture-boucle" aria-label="Répéter en boucle" title="Répéter en boucle">🔁</button>
+    <button type="button" class="btn-icone" data-action="lecture-stop" aria-label="Arrêter">✕</button>`;
+}
+
+// Voix automatique du téléphone, en arabe
+function direArabe(texte) {
+  if (!("speechSynthesis" in window)) { toast("Ce téléphone ne sait pas lire à voix haute."); return; }
+  if (LECTEUR.audio && !LECTEUR.audio.paused) LECTEUR.audio.pause();
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(texte);
+  u.lang = "ar-SA";
+  u.rate = 0.8;
+  const voix = speechSynthesis.getVoices().find((v) => v.lang && v.lang.toLowerCase().startsWith("ar"));
+  if (voix) u.voice = voix;
+  speechSynthesis.speak(u);
+}
+if ("speechSynthesis" in window) speechSynthesis.getVoices(); // prépare la liste des voix
+
+// Format d'enregistrement accepté par le téléphone (m4a de préférence : lisible partout)
+function formatEnregistrement() {
+  if (!window.MediaRecorder || !navigator.mediaDevices) return null;
+  const formats = [["audio/mp4", "m4a"], ["audio/webm;codecs=opus", "webm"], ["audio/webm", "webm"], ["audio/ogg", "ogg"]];
+  for (const [type, ext] of formats) if (MediaRecorder.isTypeSupported(type)) return { type, ext };
+  return null;
+}
+
+// Enregistreur intégré dans une feuille. Renvoie { resultat(), arreter() }
+function enregistreur(zone) {
+  const format = formatEnregistrement();
+  if (!format) {
+    zone.innerHTML = `<p class="aide">L'enregistrement n'est pas possible sur ce téléphone.</p>`;
+    return { resultat: () => null, arreter() {} };
+  }
+  zone.innerHTML = `<div class="enregistreur">
+    <div class="chrono">0:00</div>
+    <button type="button" class="btn-micro" data-role="micro" aria-label="Enregistrer">🎙️</button>
+    <p class="aide">Appuie sur le micro pour commencer</p>
+    <audio controls hidden></audio>
+  </div>`;
+  const micro = $('[data-role="micro"]', zone);
+  const chrono = $(".chrono", zone);
+  const aide = $(".aide", zone);
+  const lecture = $("audio", zone);
+  let flux = null, rec = null, morceaux = [], debut = 0, minuteur = null, resultat = null;
+
+  function arreterFlux() {
+    clearInterval(minuteur);
+    if (flux) flux.getTracks().forEach((t) => t.stop());
+    flux = null;
+  }
+
+  micro.addEventListener("click", async () => {
+    if (rec && rec.state === "recording") { rec.stop(); return; }
+    try {
+      flux = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) {
+      toast("Micro refusé : autorise le micro pour cette appli dans les réglages du téléphone.");
+      return;
+    }
+    morceaux = [];
+    resultat = null;
+    lecture.hidden = true;
+    rec = new MediaRecorder(flux, { mimeType: format.type });
+    rec.ondataavailable = (e) => { if (e.data.size) morceaux.push(e.data); };
+    rec.onstop = () => {
+      arreterFlux();
+      const type = format.type.split(";")[0];
+      const blob = new Blob(morceaux, { type });
+      resultat = { blob, extension: format.ext, type };
+      lecture.src = URL.createObjectURL(blob);
+      lecture.hidden = false;
+      micro.classList.remove("actif");
+      micro.textContent = "🎙️";
+      aide.textContent = "Écoute, puis enregistre. Ou appuie sur le micro pour recommencer.";
+    };
+    rec.start();
+    debut = Date.now();
+    micro.classList.add("actif");
+    micro.textContent = "■";
+    aide.textContent = "Enregistrement… appuie pour arrêter";
+    minuteur = setInterval(() => {
+      const sec = Math.floor((Date.now() - debut) / 1000);
+      chrono.textContent = Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+      if (!document.body.contains(zone)) { if (rec.state === "recording") rec.stop(); arreterFlux(); } // feuille fermée
+      if (sec >= 600 && rec.state === "recording") rec.stop(); // 10 minutes maximum
+    }, 250);
+  });
+
+  return {
+    resultat: () => resultat,
+    arreter() { if (rec && rec.state === "recording") rec.stop(); arreterFlux(); },
+  };
+}
+
+// Feuille "nouvel enregistrement" (avec ou sans champs titre / catégorie / thème)
+function formEnregistrement(opts) {
+  const o = { titre: "", categorie: "autre", ref_type: "", ref_id: "", champs: true, remplacer: false, apres: null, ...opts };
+  const html = `<form>
+    ${o.champs ? `
+      <label class="champ"><span>Titre</span><input name="titre" required value="${esc(o.titre)}" placeholder="Ex. : Histoire du petit lapin"></label>
+      <label class="champ"><span>Catégorie</span><select name="categorie">
+        ${Object.entries(CATEGORIES_AUDIO).map(([k, c]) => `<option value="${k}" ${k === o.categorie ? "selected" : ""}>${c.emoji} ${c.label}</option>`).join("")}
+      </select></label>
+      <label class="champ"><span>Thème (facultatif)</span><select name="theme_id">${optionsThemes(null)}</select></label>` : ""}
+    <div data-role="enregistreur"></div>
+    <button type="submit" class="btn-principal">Enregistrer</button>
+  </form>`;
+  ouvrirFeuille(o.champs ? "Nouvel enregistrement" : o.titre, html, (f) => {
+    const form = $("form", f);
+    const micro = enregistreur($('[data-role="enregistreur"]', f));
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const r = micro.resultat();
+      if (!r) { toast("Enregistre d'abord quelque chose avec le micro 🎙️"); return; }
+      pendant($('button[type="submit"]', form), "Envoi…", async () => {
+        const chemin = await db.envoyerFichier("audios", r.blob, r.extension, r.type);
+        S.sons[chemin] = URL.createObjectURL(r.blob);
+        // Pour un mot : le nouvel enregistrement remplace l'ancien
+        if (o.remplacer) {
+          for (const ancien of S.audios.filter((a) => a.ref_type === o.ref_type && a.ref_id === o.ref_id)) {
+            await db.supprimer("audios", ancien.id);
+            if (ancien.chemin) db.supprimerFichiers("audios", [ancien.chemin]).catch(console.error);
+          }
+        }
+        await db.ajouter("audios", [{
+          id: nouvelId(),
+          titre: o.champs ? form.titre.value.trim() : o.titre,
+          categorie: o.champs ? form.categorie.value : o.categorie,
+          theme_id: o.champs ? form.theme_id.value || null : null,
+          chemin, lien: "", ref_type: o.ref_type, ref_id: o.ref_id,
+          date: aujourdhui(), auteur: S.prenom,
+        }]);
+        await recharger("audios");
+        fermerFeuille();
+        afficher();
+        toast("Enregistrement gardé ✓");
+        if (o.apres) o.apres();
+      });
+    });
+  });
+}
+
+function formLienAudio(categorie) {
+  const html = `<form>
+    <label class="champ"><span>Titre</span><input name="titre" required placeholder="Ex. : Le loup et les 7 chevreaux"></label>
+    <label class="champ"><span>Lien (YouTube, podcast…)</span><input name="lien" type="url" required placeholder="https://…"></label>
+    <label class="champ"><span>Catégorie</span><select name="categorie">
+      ${Object.entries(CATEGORIES_AUDIO).filter(([k]) => k !== "prononciation").map(([k, c]) => `<option value="${k}" ${k === categorie ? "selected" : ""}>${c.emoji} ${c.label}</option>`).join("")}
+    </select></label>
+    <label class="champ"><span>Thème (facultatif)</span><select name="theme_id">${optionsThemes(null)}</select></label>
+    <button type="submit" class="btn-principal">Ajouter</button>
+  </form>`;
+  ouvrirFeuille("Ajouter un lien", html, (f) => {
+    const form = $("form", f);
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      pendant($('button[type="submit"]', form), "Enregistrement…", async () => {
+        await db.ajouter("audios", [{
+          id: nouvelId(), titre: form.titre.value.trim(), lien: form.lien.value.trim(), chemin: "",
+          categorie: form.categorie.value, theme_id: form.theme_id.value || null,
+          ref_type: "", ref_id: "", date: aujourdhui(), auteur: S.prenom,
+        }]);
+        await recharger("audios");
+        fermerFeuille();
+        afficher();
+        toast("Lien ajouté ✓");
+      });
+    });
+  });
+}
+
+function formModifierAudio(a) {
+  const html = `<form>
+    <label class="champ"><span>Titre</span><input name="titre" required value="${esc(a.titre)}"></label>
+    ${a.lien ? `<label class="champ"><span>Lien</span><input name="lien" type="url" required value="${esc(a.lien)}"></label>` : ""}
+    <label class="champ"><span>Catégorie</span><select name="categorie">
+      ${Object.entries(CATEGORIES_AUDIO).map(([k, c]) => `<option value="${k}" ${k === a.categorie ? "selected" : ""}>${c.emoji} ${c.label}</option>`).join("")}
+    </select></label>
+    <label class="champ"><span>Thème (facultatif)</span><select name="theme_id">${optionsThemes(a.theme_id)}</select></label>
+    <button type="submit" class="btn-principal">Enregistrer</button>
+    <button type="button" class="btn-danger" data-role="supprimer">Supprimer</button>
+  </form>`;
+  ouvrirFeuille("Modifier", html, (f) => {
+    const form = $("form", f);
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      pendant($('button[type="submit"]', form), "Enregistrement…", async () => {
+        const changements = { titre: form.titre.value.trim(), categorie: form.categorie.value, theme_id: form.theme_id.value || null };
+        if (a.lien) changements.lien = form.lien.value.trim();
+        await db.modifier("audios", a.id, changements);
+        await recharger("audios");
+        fermerFeuille();
+        afficher();
+      });
+    });
+    const suppr = $('[data-role="supprimer"]', f);
+    suppr.addEventListener("click", () => {
+      if (!confirm("Supprimer « " + a.titre + " » ?")) return;
+      pendant(suppr, "Suppression…", async () => {
+        await supprimerAudio(a);
+        fermerFeuille();
+        afficher();
+      });
+    });
+  });
+}
+
+async function supprimerAudio(a) {
+  if (LECTEUR.id === "audio-" + a.id) arreterLecture();
+  await db.supprimer("audios", a.id);
+  if (a.chemin) db.supprimerFichiers("audios", [a.chemin]).catch(console.error);
+  await recharger("audios");
+}
+
+function nomReference(a) {
+  if (a.ref_type === "sourate") {
+    const s = S.sourates.find((x) => String(x.id) === a.ref_id);
+    return s ? "Sourate " + s.nom : "";
+  }
+  if (a.ref_type === "duaa") {
+    const d = S.duaa.find((x) => x.id === a.ref_id);
+    return d ? "Duaa : " + d.titre.toLowerCase() : "";
+  }
+  return "";
+}
+
+// Une ligne de la liste des sons
+function htmlAudio(a, options = {}) {
+  const cat = CATEGORIES_AUDIO[a.categorie] || CATEGORIES_AUDIO.autre;
+  const meta = [
+    options.sansCategorie ? "" : cat.label,
+    nomReference(a),
+    dateCourte(a.date),
+    a.auteur ? "par " + esc(a.auteur) : "",
+  ].filter(Boolean).join(" · ");
+  const bouton = a.lien
+    ? `<a class="btn-rond lien" href="${esc(a.lien)}" target="_blank" rel="noopener" aria-label="Ouvrir le lien">🔗</a>`
+    : `<button type="button" class="btn-rond" data-action="jouer-audio" data-id="${a.id}" data-lecture="audio-${a.id}" aria-label="Écouter">▶</button>`;
+  return `<div class="son">
+    ${bouton}
+    <div class="son-corps" ${options.sansModif ? "" : `data-action="modifier-audio" data-id="${a.id}"`}>
+      <div class="son-titre">${options.sansCategorie ? "" : cat.emoji + " "}${esc(a.titre || cat.label)}</div>
+      <div class="son-meta">${meta}</div>
+    </div>
+  </div>`;
+}
+
+function audiosLies(refType, refId) {
+  return S.audios
+    .filter((a) => a.ref_type === refType && a.ref_id === String(refId))
+    .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+}
+
+// ---------- Vue Audio ----------
+VUES.audio = () => {
+  const filtre = S.filtreAudio || "tous";
+  const liste = S.audios
+    .filter((a) => a.categorie !== "prononciation")
+    .filter((a) => filtre === "tous" || a.categorie === filtre)
+    .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+  const puces = [["tous", "Tout"], ...["histoire", "comptine", "recitation", "autre"].map((k) => [k, CATEGORIES_AUDIO[k].pluriel])]
+    .map(([k, l]) => `<button type="button" class="puce ${filtre === k ? "actif" : ""}" data-action="filtre-audio" data-filtre="${k}">${l}</button>`).join("");
+  return `
+    <div class="deux-boutons">
+      <button type="button" class="btn-principal" data-action="nouvel-enregistrement">🎙️ Enregistrer</button>
+      <button type="button" class="btn-secondaire" data-action="nouveau-lien" data-categorie="histoire">🔗 Ajouter un lien</button>
+    </div>
+    <div class="puces">${puces}</div>
+    ${liste.length
+      ? `<section class="carte liste-sons">${liste.map((a) => htmlAudio(a)).join("")}</section>`
+      : `<div class="vide"><div class="grand">🎧</div>Aucun son ici pour l'instant.<br>Enregistrez une histoire lue par vous, ou ajoutez le lien d'une histoire en ligne.</div>`}`;
+};
+
+// =====================================================================
+//  EMPLOI DU TEMPS
+// =====================================================================
+function jourDeLaSemaine(cle) { return ((versDate(cle).getDay() + 6) % 7) + 1; }
+
+function seancesDuJour(cle) {
+  const j = jourDeLaSemaine(cle);
+  return S.creneaux
+    .filter((c) => c.jour === j && c.date_debut <= cle && (!c.date_fin || cle <= c.date_fin))
+    .map((c) => ({ creneau: c, date: cle, annulee: S.annules.some((a) => a.creneau_id === c.id && a.date === cle) }));
+}
+
+function emojiCreneau(c) {
+  if (/ballet|danse/i.test(c.titre)) return "🩰";
+  return { atelier: "🧩", loisir: "🎈", activite: "📚" }[c.type] || "📌";
+}
+function horaire(c) {
+  return c.heure_debut ? esc(c.heure_debut) + (c.heure_fin ? " – " + esc(c.heure_fin) : "") : "";
+}
+
+function htmlSeance(x) {
+  const c = x.creneau;
+  return `<div class="item seance ${c.type} ${x.annulee ? "annulee" : ""}" data-action="seance" data-id="${c.id}" data-date="${x.date}">
+    <span class="pastille-emoji">${emojiCreneau(c)}</span>
+    <div class="item-corps">
+      <div class="item-titre">${esc(c.titre)}</div>
+      <div class="item-meta">${horaire(c) ? `🕐 ${horaire(c)}` : ""}
+        ${x.annulee ? `<span class="chip annule">Annulée</span>` : `<span class="chip ${c.type}">${TYPES_CRENEAU[c.type].court}</span>`}</div>
+    </div>
+  </div>`;
+}
+
+function ficheSeance(id, date) {
+  const c = S.creneaux.find((x) => x.id === id);
+  if (!c) return;
+  const annulation = S.annules.find((a) => a.creneau_id === id && a.date === date);
+  const html = `
+    <p class="sous-titre">${cap(dateLongue(date))}${horaire(c) ? " · " + horaire(c) : ""}</p>
+    ${annulation ? `<p class="chip annule" style="margin-bottom:14px">Séance annulée</p>` : ""}
+    <div class="menu-liste">
+      <button type="button" data-role="annuler">${annulation ? "↩️ Rétablir cette séance" : "🚫 Annuler cette séance"}</button>
+      <button type="button" data-role="journal">📓 Écrire dans le journal</button>
+      <button type="button" data-role="modifier">✏️ Modifier (toutes les semaines)</button>
+    </div>
+    ${c.notes ? `<p class="aide" style="white-space:pre-wrap">${esc(c.notes)}</p>` : ""}`;
+  ouvrirFeuille(emojiCreneau(c) + " " + c.titre, html, (f) => {
+    $('[data-role="annuler"]', f).addEventListener("click", (ev) => {
+      pendant(ev.currentTarget, "…", async () => {
+        if (annulation) await db.supprimer("creneaux_annules", annulation.id);
+        else await db.ajouter("creneaux_annules", [{ id: nouvelId(), creneau_id: id, date }]);
+        await recharger("annules");
+        fermerFeuille();
+        afficher();
+        toast(annulation ? "Séance rétablie" : "Séance annulée pour ce jour");
+      });
+    });
+    $('[data-role="journal"]', f).addEventListener("click", () => formEntree(null, { date, titre: c.titre }));
+    $('[data-role="modifier"]', f).addEventListener("click", () => formCreneau(c));
+  });
+}
+
+function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+VUES.emploi = () => {
+  const auj = aujourdhui();
+  const actifs = S.creneaux.filter((c) => !c.date_fin || c.date_fin >= auj);
+  const jours = JOURS.map((nom, i) => {
+    const liste = actifs.filter((c) => c.jour === i + 1).sort((a, b) => (a.heure_debut || "").localeCompare(b.heure_debut || ""));
+    if (!liste.length) return "";
+    return `<section class="carte jour-emploi"><h3>${nom}</h3>${liste.map((c) => `
+      <button type="button" class="creneau ${c.type}" data-action="modifier-creneau" data-id="${c.id}">
+        <span class="heure">${horaire(c) || "—"}</span>
+        <span class="lib">${emojiCreneau(c)} ${esc(c.titre)}</span>
+      </button>`).join("")}</section>`;
+  }).join("");
+  return `
+    <p class="intro">La semaine type de Marilou. Ces séances s'affichent toutes seules chaque semaine dans le calendrier. Pour annuler une séance, touchez-la dans le calendrier.</p>
+    ${jours || `<div class="vide"><div class="grand">🗓️</div>Aucune activité régulière pour l'instant.</div>`}
+    <button type="button" class="btn-principal" data-action="nouveau-creneau">＋ Ajouter une activité régulière</button>`;
+};
+
+function formCreneau(c) {
+  const neuf = !c;
+  const v = c || { titre: "", type: "atelier", jour: jourDeLaSemaine(S.jour), heure_debut: "", heure_fin: "", date_debut: aujourdhui(), date_fin: null, notes: "" };
+  const html = `<form>
+    <label class="champ"><span>Nom</span><input name="titre" required value="${esc(v.titre)}" placeholder="Ex. : Ballet"></label>
+    <div class="champ"><span>Type</span><div class="segments">
+      ${Object.entries(TYPES_CRENEAU).map(([k, t]) => `<label><input type="radio" name="type" value="${k}" ${v.type === k ? "checked" : ""}><span>${t.court}</span></label>`).join("")}
+    </div></div>
+    <div class="champ"><span>${neuf ? "Jour(s)" : "Jour"}</span><div class="jours-choix">
+      ${JOURS.map((nom, i) => `<label><input type="${neuf ? "checkbox" : "radio"}" name="jour" value="${i + 1}" ${!neuf && v.jour === i + 1 ? "checked" : ""}><span>${nom.slice(0, 3)}</span></label>`).join("")}
+    </div></div>
+    <div class="champ-ligne">
+      <label class="champ"><span>Début</span><input type="time" name="heure_debut" value="${esc(v.heure_debut)}"></label>
+      <label class="champ"><span>Fin</span><input type="time" name="heure_fin" value="${esc(v.heure_fin)}"></label>
+    </div>
+    <div class="champ-ligne">
+      <label class="champ"><span>À partir du</span><input type="date" name="date_debut" required value="${v.date_debut}"></label>
+      <label class="champ"><span>Jusqu'au (facultatif)</span><input type="date" name="date_fin" value="${v.date_fin || ""}"></label>
+    </div>
+    <label class="champ"><span>Notes (facultatif)</span><textarea name="notes" placeholder="Lieu, affaires à prendre…">${esc(v.notes)}</textarea></label>
+    <button type="submit" class="btn-principal">Enregistrer</button>
+    ${neuf ? "" : `<button type="button" class="btn-danger" data-role="supprimer">Supprimer cette activité régulière</button>`}
+  </form>`;
+  ouvrirFeuille(neuf ? "Activité régulière" : "Modifier", html, (f) => {
+    const form = $("form", f);
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const jours = $$('input[name="jour"]:checked', form).map((x) => Number(x.value));
+      if (!jours.length) { toast("Choisis au moins un jour."); return; }
+      pendant($('button[type="submit"]', form), "Enregistrement…", async () => {
+        const valeurs = {
+          titre: form.titre.value.trim(),
+          type: form.type.value,
+          heure_debut: form.heure_debut.value || "",
+          heure_fin: form.heure_fin.value || "",
+          date_debut: form.date_debut.value,
+          date_fin: form.date_fin.value || null,
+          notes: form.notes.value.trim(),
+        };
+        if (neuf) await db.ajouter("creneaux", jours.map((jour) => ({ id: nouvelId(), ...valeurs, jour })));
+        else await db.modifier("creneaux", c.id, { ...valeurs, jour: jours[0] });
+        await recharger("creneaux");
+        fermerFeuille();
+        afficher();
+        toast("Enregistré ✓");
+      });
+    });
+    const suppr = $('[data-role="supprimer"]', f);
+    if (suppr) suppr.addEventListener("click", () => {
+      // Arrêter plutôt que supprimer : les séances passées restent visibles dans le calendrier
+      if (!confirm("Arrêter « " + c.titre + " » à partir d'aujourd'hui ? Les séances passées restent dans le calendrier.")) return;
+      pendant(suppr, "…", async () => {
+        const hier = plusJours(aujourdhui(), -1);
+        if (c.date_debut > hier) await db.supprimer("creneaux", c.id);
+        else await db.modifier("creneaux", c.id, { date_fin: hier });
+        await recharger("creneaux", "annules");
+        fermerFeuille();
+        afficher();
+      });
+    });
+  });
+}
+
+// =====================================================================
+//  BOÎTE À IDÉES
+// =====================================================================
+function grilleIdees() {
+  const q = (S.rechercheIdees || "").toLowerCase().trim();
+  const liste = S.idees
+    .filter((i) => !q || [i.titre, i.description, i.domaine, (S.themes.find((t) => t.id === i.theme_id) || {}).titre]
+      .some((x) => (x || "").toLowerCase().includes(q)))
+    .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+  if (!liste.length) {
+    return `<div class="vide"><div class="grand">💡</div>${q ? "Aucune idée ne correspond." : "Pas encore d'idée.<br>Ajoutez des activités repérées sur Instagram, Pinterest, dans un livre…"}</div>`;
+  }
+  return `<div class="mur">${liste.map((i) => {
+    const photo = (i.photos || [])[0];
+    const theme = S.themes.find((t) => t.id === i.theme_id);
+    return `<button type="button" class="idee" data-action="idee" data-id="${i.id}">
+      ${photo && S.photos[photo] ? `<img src="${esc(S.photos[photo])}" alt="" loading="lazy">` : `<div class="idee-sans-photo" style="${theme ? `background:${esc(theme.couleur)}40` : ""}">💡</div>`}
+      <div class="idee-texte"><div class="idee-titre">${esc(i.titre)}</div>
+      ${i.domaine || theme ? `<div class="idee-meta">${esc(i.domaine || theme.titre)}</div>` : ""}</div>
+    </button>`;
+  }).join("")}</div>`;
+}
+
+VUES.idees = () => `
+  <button type="button" class="btn-principal" data-action="nouvelle-idee">＋ Nouvelle idée</button>
+  <input type="search" id="recherche-idees" class="recherche" placeholder="🔍 Chercher une idée (thème, domaine…)" value="${esc(S.rechercheIdees || "")}">
+  <div id="grille-idees">${grilleIdees()}</div>`;
+
+document.addEventListener("input", (ev) => {
+  if (ev.target.id !== "recherche-idees") return;
+  S.rechercheIdees = ev.target.value;
+  $("#grille-idees").innerHTML = grilleIdees();
+});
+
+function ficheIdee(id) {
+  const i = S.idees.find((x) => x.id === id);
+  if (!i) return;
+  const theme = S.themes.find((t) => t.id === i.theme_id);
+  const photos = (i.photos || []).map((c) =>
+    `<button type="button" class="ph" data-action="voir-photo" data-chemin="${esc(c)}">${S.photos[c] ? `<img src="${esc(S.photos[c])}" alt="">` : ""}</button>`).join("");
+  const html = `
+    ${photos ? `<div class="photos" style="margin-bottom:14px">${photos}</div>` : ""}
+    ${i.domaine || theme ? `<p style="margin-bottom:10px">${i.domaine ? `<span class="chip">${esc(i.domaine)}</span> ` : ""}${theme ? `<span class="chip" style="background:${esc(theme.couleur)}40;color:var(--texte)">🎨 ${esc(theme.titre)}</span>` : ""}</p>` : ""}
+    ${i.description ? `<p class="texte-libre">${esc(i.description)}</p>` : ""}
+    ${i.lien ? `<a class="btn-secondaire" href="${esc(i.lien)}" target="_blank" rel="noopener" style="margin:14px 0 0">🔗 Ouvrir le lien</a>` : ""}
+    <div style="margin-top:16px;display:grid;gap:8px">
+      <button type="button" class="btn-principal" data-role="planifier">📅 Planifier dans le calendrier</button>
+      <button type="button" class="btn-secondaire" data-role="modifier">✏️ Modifier</button>
+    </div>
+    ${i.auteur ? `<p class="aide" style="margin-top:12px">Ajoutée par ${esc(i.auteur)}</p>` : ""}`;
+  ouvrirFeuille(i.titre, html, (f) => {
+    $('[data-role="planifier"]', f).addEventListener("click", () => {
+      const description = [i.description, i.lien].filter(Boolean).join("\n");
+      formActivite(null, { titre: i.titre, description, theme_id: i.theme_id, date: S.jour });
+    });
+    $('[data-role="modifier"]', f).addEventListener("click", () => formIdee(i));
+  });
+}
+
+function formIdee(i) {
+  const neuve = !i;
+  const v = i || { titre: "", description: "", domaine: "", theme_id: null, lien: "", photos: [] };
+  const html = `<form>
+    <label class="champ"><span>Titre</span><input name="titre" required value="${esc(v.titre)}" placeholder="Ex. : Bac sensoriel de riz coloré"></label>
+    <div class="champ"><span>Photos</span><div class="photos" data-role="photos"></div></div>
+    <label class="champ"><span>Description (facultatif)</span>
+      <textarea name="description" placeholder="Matériel, comment faire, âge…">${esc(v.description)}</textarea></label>
+    <label class="champ"><span>Domaine (facultatif)</span>
+      <input name="domaine" list="liste-domaines" value="${esc(v.domaine)}" placeholder="Ex. : Motricité">${listeDomaines()}</label>
+    <label class="champ"><span>Thème (facultatif)</span><select name="theme_id">${optionsThemes(v.theme_id)}</select></label>
+    <label class="champ"><span>Lien (facultatif)</span><input name="lien" type="url" value="${esc(v.lien)}" placeholder="https://…"></label>
+    <button type="submit" class="btn-principal">Enregistrer</button>
+    ${neuve ? "" : `<button type="button" class="btn-danger" data-role="supprimer">Supprimer l'idée</button>`}
+  </form>`;
+  ouvrirFeuille(neuve ? "Nouvelle idée" : "Modifier l'idée", html, (f) => {
+    const form = $("form", f);
+    const photos = selecteurPhotos($('[data-role="photos"]', f), v.photos);
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const bouton = $('button[type="submit"]', form);
+      pendant(bouton, "Enregistrement…", async () => {
+        const chemins = await photos.envoyer(bouton);
+        const valeurs = {
+          titre: form.titre.value.trim(), description: form.description.value.trim(),
+          domaine: form.domaine.value.trim(), theme_id: form.theme_id.value || null,
+          lien: form.lien.value.trim(), photos: chemins,
+        };
+        if (neuve) await db.ajouter("idees", [{ id: nouvelId(), ...valeurs, auteur: S.prenom }]);
+        else { await db.modifier("idees", i.id, valeurs); supprimerPhotosRetirees(i.photos, chemins); }
+        await recharger("idees");
+        fermerFeuille();
+        S.vue = "idees";
+        afficher();
+        toast("Idée enregistrée 💡");
+      });
+    });
+    const suppr = $('[data-role="supprimer"]', f);
+    if (suppr) suppr.addEventListener("click", () => {
+      if (!confirm("Supprimer cette idée ?")) return;
+      pendant(suppr, "Suppression…", async () => {
+        await db.supprimer("idees", i.id);
+        supprimerPhotosRetirees(i.photos, []);
+        await recharger("idees");
+        fermerFeuille();
+        afficher();
+      });
+    });
+  });
+}
+
+// =====================================================================
+//  ARABE : carnet de vocabulaire, comptines
+// =====================================================================
+// "أَحْمَر — rouge" -> { ar: "أَحْمَر", fr: "rouge" }
+function lignesVocabulaire(texte) {
+  return String(texte || "").split("\n").map((l) => l.trim()).filter(Boolean).map((ligne) => {
+    const morceaux = ligne.split(/\s*[—–=:|]\s*|\s+-\s+/).filter(Boolean);
+    if (morceaux.length >= 2) {
+      const [a, ...reste] = morceaux;
+      const b = reste.join(" – ");
+      if (ARABE.test(a)) return { ar: a, fr: b };
+      if (ARABE.test(b)) return { ar: b, fr: a };
+      return { ar: "", fr: ligne };
+    }
+    return ARABE.test(ligne) ? { ar: ligne, fr: "" } : { ar: "", fr: ligne };
+  });
+}
+
+const STATUTS_VOCAB = { vu: "Vu en atelier", retenu: "Bien retenu ✓" };
+
+VUES.arabe = () => {
+  const fiches = S.vocabulaire.slice().sort((a, b) => b.date.localeCompare(a.date) || String(b.created_at || "").localeCompare(String(a.created_at || "")));
+  const comptines = S.audios.filter((a) => a.categorie === "comptine")
+    .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+  return `
+    <div class="titre-section" style="margin-top:4px">Vocabulaire</div>
+    ${fiches.map((v) => {
+      const mots = lignesVocabulaire(v.mots);
+      const apercu = mots.filter((m) => m.ar).slice(0, 4).map((m) => esc(m.ar)).join(" · ");
+      return `<button type="button" class="carte fiche-vocab" data-action="fiche-vocab" data-id="${v.id}">
+        <div class="fiche-tete"><span class="fiche-titre">${esc(v.titre)}</span><span class="chip ${v.statut === "retenu" ? "retenu" : ""}">${STATUTS_VOCAB[v.statut]}</span></div>
+        ${apercu ? `<div class="ar apercu" lang="ar" dir="rtl">${apercu}</div>` : ""}
+        <div class="aide">${mots.length} mot${mots.length > 1 ? "s" : ""} · ${dateCourte(v.date)}</div>
+      </button>`;
+    }).join("") || `<div class="vide" style="padding:16px">Pas encore de fiche. Notez les mots vus en atelier, un thème par fiche.</div>`}
+    <button type="button" class="btn-principal" data-action="nouvelle-fiche-vocab">＋ Nouvelle fiche de vocabulaire</button>
+
+    <div class="titre-section">Comptines</div>
+    ${comptines.length ? `<section class="carte liste-sons">${comptines.map((a) => htmlAudio(a, { sansCategorie: true })).join("")}</section>` : ""}
+    <div class="deux-boutons">
+      <button type="button" class="btn-secondaire" data-action="nouvel-enregistrement" data-categorie="comptine">🎙️ Enregistrer</button>
+      <button type="button" class="btn-secondaire" data-action="nouveau-lien" data-categorie="comptine">🔗 Un lien</button>
+    </div>
+
+    <div class="titre-section">Lettres</div>
+    <button type="button" class="carte ligne-lien" data-action="vue" data-vue="competences">
+      <span>Le suivi des lettres arabes est dans <b>Compétences</b></span><span class="fleche">›</span>
+    </button>`;
+};
+
+function ficheVocabulaire(id) {
+  const v = S.vocabulaire.find((x) => x.id === id);
+  if (!v) return;
+  const mots = lignesVocabulaire(v.mots);
+  const enregistrementDuMot = (m) => S.audios.find((a) => a.ref_type === "mot" && a.ref_id === v.id + ":" + m.ar);
+  const photos = (v.photos || []).map((c) =>
+    `<button type="button" class="ph" data-action="voir-photo" data-chemin="${esc(c)}">${S.photos[c] ? `<img src="${esc(S.photos[c])}" alt="">` : ""}</button>`).join("");
+  const html = `
+    <div class="segments" style="margin-bottom:14px">
+      ${Object.entries(STATUTS_VOCAB).map(([k, l]) => `<label><input type="radio" name="statut" value="${k}" ${v.statut === k ? "checked" : ""}><span>${l}</span></label>`).join("")}
+    </div>
+    <section class="carte mots">${mots.map((m, i) => {
+      const enr = m.ar && enregistrementDuMot(m);
+      return `<div class="mot">
+        <div class="mot-textes">${m.ar ? `<div class="ar mot-ar" lang="ar" dir="rtl">${esc(m.ar)}</div>` : ""}${m.fr ? `<div class="mot-fr">${esc(m.fr)}</div>` : ""}</div>
+        ${m.ar ? `<button type="button" class="btn-rond ${enr ? "voix-perso" : ""}" data-role="ecouter" data-i="${i}" aria-label="Écouter">🔊</button>
+        <button type="button" class="btn-rond discret" data-role="enregistrer" data-i="${i}" aria-label="Enregistrer la prononciation">🎙️</button>` : ""}
+      </div>`;
+    }).join("") || `<p class="aide">Aucun mot pour l'instant.</p>`}</section>
+    <p class="aide">🔊 lit le mot ${mots.some((m) => m.ar && enregistrementDuMot(m)) ? "(en vert : votre enregistrement, sinon la voix du téléphone)" : "avec la voix du téléphone"}. 🎙️ pour enregistrer la vraie prononciation.</p>
+    ${photos ? `<div class="photos" style="margin-top:14px">${photos}</div>` : ""}
+    <button type="button" class="btn-secondaire" data-role="modifier" style="margin-top:16px">✏️ Modifier la fiche</button>`;
+
+  ouvrirFeuille(v.titre, html, (f) => {
+    $$('input[name="statut"]', f).forEach((r) => r.addEventListener("change", async () => {
+      try {
+        await db.modifier("vocabulaire", v.id, { statut: r.value });
+        await recharger("vocabulaire");
+        afficher();
+        toast(r.value === "retenu" ? "Bravo Marilou ! 🎉" : "Enregistré ✓");
+      } catch (e) { erreur(e); }
+    }));
+    f.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-role]");
+      if (!b || !b.dataset.i) return;
+      const m = mots[Number(b.dataset.i)];
+      if (b.dataset.role === "ecouter") {
+        const enr = enregistrementDuMot(m);
+        if (enr && S.sons[enr.chemin]) jouer("mot-" + enr.id, m.ar, [S.sons[enr.chemin]]);
+        else direArabe(m.ar);
+      }
+      if (b.dataset.role === "enregistrer") {
+        formEnregistrement({
+          titre: m.ar + (m.fr ? " (" + m.fr + ")" : ""), categorie: "prononciation",
+          ref_type: "mot", ref_id: v.id + ":" + m.ar, champs: false, remplacer: true,
+          apres: () => ficheVocabulaire(v.id),
+        });
+      }
+    });
+    $('[data-role="modifier"]', f).addEventListener("click", () => formVocabulaire(v));
+  });
+}
+
+function formVocabulaire(v) {
+  const neuve = !v;
+  const x = v || { titre: "", date: aujourdhui(), mots: "", statut: "vu", photos: [] };
+  const html = `<form>
+    <label class="champ"><span>Thème de la fiche</span><input name="titre" required value="${esc(x.titre)}" placeholder="Ex. : Les couleurs"></label>
+    <label class="champ"><span>Date de l'atelier</span><input type="date" name="date" required value="${x.date}"></label>
+    <label class="champ"><span>Les mots : un par ligne, « mot arabe — traduction »</span>
+      <textarea name="mots" class="ar saisie-mots" dir="auto" rows="8" placeholder="أَحْمَر — rouge&#10;أَزْرَق — bleu">${esc(x.mots)}</textarea></label>
+    <p class="aide" style="margin:-6px 0 14px">Astuce harakat : sur le clavier arabe, un appui long sur une lettre propose les voyelles (ـَ ـِ ـُ ـْ).</p>
+    <div class="champ"><span>Où en est-elle ?</span><div class="segments">
+      ${Object.entries(STATUTS_VOCAB).map(([k, l]) => `<label><input type="radio" name="statut" value="${k}" ${x.statut === k ? "checked" : ""}><span>${l}</span></label>`).join("")}
+    </div></div>
+    <div class="champ"><span>Photos (fiche de la maîtresse, son travail…)</span><div class="photos" data-role="photos"></div></div>
+    <button type="submit" class="btn-principal">Enregistrer</button>
+    ${neuve ? "" : `<button type="button" class="btn-danger" data-role="supprimer">Supprimer la fiche</button>`}
+  </form>`;
+  ouvrirFeuille(neuve ? "Nouvelle fiche" : "Modifier la fiche", html, (f) => {
+    const form = $("form", f);
+    const photos = selecteurPhotos($('[data-role="photos"]', f), x.photos);
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const bouton = $('button[type="submit"]', form);
+      pendant(bouton, "Enregistrement…", async () => {
+        const chemins = await photos.envoyer(bouton);
+        const valeurs = {
+          titre: form.titre.value.trim(), date: form.date.value,
+          mots: form.mots.value.split("\n").map((l) => l.trim()).filter(Boolean).join("\n"),
+          statut: form.statut.value, photos: chemins,
+        };
+        let id = v && v.id;
+        if (neuve) { id = nouvelId(); await db.ajouter("vocabulaire", [{ id, ...valeurs, auteur: S.prenom }]); }
+        else { await db.modifier("vocabulaire", v.id, valeurs); supprimerPhotosRetirees(v.photos, chemins); }
+        await recharger("vocabulaire");
+        S.vue = "arabe";
+        afficher();
+        ficheVocabulaire(id);
+      });
+    });
+    const suppr = $('[data-role="supprimer"]', f);
+    if (suppr) suppr.addEventListener("click", () => {
+      if (!confirm("Supprimer cette fiche, ses photos et ses enregistrements ?")) return;
+      pendant(suppr, "Suppression…", async () => {
+        await db.supprimer("vocabulaire", v.id);
+        supprimerPhotosRetirees(v.photos, []);
+        for (const a of S.audios.filter((a) => a.ref_type === "mot" && a.ref_id.startsWith(v.id + ":"))) await db.supprimer("audios", a.id);
+        const fichiers = S.audios.filter((a) => a.ref_type === "mot" && a.ref_id.startsWith(v.id + ":")).map((a) => a.chemin).filter(Boolean);
+        if (fichiers.length) db.supprimerFichiers("audios", fichiers).catch(console.error);
+        await recharger("vocabulaire", "audios");
+        fermerFeuille();
+        afficher();
+      });
+    });
+  });
+}
+
+// =====================================================================
+//  CORAN ET DUAA
+// =====================================================================
+function souratesTriees() {
+  // Al-Fatiha d'abord, puis dans l'ordre d'apprentissage : An-Nas -> An-Naba'
+  return S.sourates.slice().sort((a, b) => (a.id === 1 ? -1 : b.id === 1 ? 1 : b.id - a.id));
+}
+
+VUES.coran = () => {
+  const onglet = S.ongletCoran || "sourates";
+  const elements = onglet === "sourates" ? S.sourates : S.duaa;
+  const compte = { en_cours: 0, a_confirmer: 0, acquis: 0 };
+  elements.forEach((e) => { if (e.niveau) compte[e.niveau]++; });
+
+  const resume = `<div class="resume">${ORDRE_NIVEAUX.map((n) => `
+    <div class="bloc" style="--c:${NIVEAUX[n].couleur}"><div class="nb">${compte[n]}</div><div class="lib">${NIVEAUX[n].label}</div></div>`).join("")}</div>`;
+
+  let liste;
+  if (onglet === "sourates") {
+    liste = souratesTriees().map((s) => `
+      <div class="ligne-coran">
+        <button type="button" class="btn-rond" data-action="ecouter-sourate" data-id="${s.id}" data-lecture="sourate-${s.id}" aria-label="Écouter ${esc(s.nom)}">▶</button>
+        <button type="button" class="ligne-coran-corps" data-action="sourate" data-id="${s.id}">
+          <span class="numero">${s.id}</span>
+          <span class="noms"><span class="nom">${esc(s.nom)}</span><span class="ar" lang="ar">${esc(s.nom_ar)}</span></span>
+          ${niveauPastille(s.niveau)}
+        </button>
+      </div>`).join("");
+  } else {
+    liste = S.duaa.slice().sort((a, b) => a.ordre - b.ordre).map((d) => `
+      <div class="ligne-coran">
+        <button type="button" class="ligne-coran-corps" data-action="duaa" data-id="${d.id}">
+          <span class="noms"><span class="nom">${esc(d.titre)}</span><span class="ar extrait" lang="ar" dir="rtl">${esc(d.texte_ar)}</span></span>
+          ${niveauPastille(d.niveau)}
+        </button>
+      </div>`).join("");
+  }
+  const vide = !elements.length
+    ? `<div class="vide"><div class="grand">📖</div>${S.v2Manquante ? "La base de données doit d'abord être mise à jour." : "Rien pour l'instant."}</div>`
+    : "";
+
+  return `
+    <div class="segments onglets-internes">
+      <label><input type="radio" name="onglet-coran" value="sourates" data-action="onglet-coran" ${onglet === "sourates" ? "checked" : ""}><span>Sourates</span></label>
+      <label><input type="radio" name="onglet-coran" value="duaa" data-action="onglet-coran" ${onglet === "duaa" ? "checked" : ""}><span>Duaa</span></label>
+    </div>
+    ${resume}
+    ${vide || `<section class="carte liste-coran">${liste}</section>`}
+    ${onglet === "sourates" ? `<p class="aide centre">Récitations de Mishary Al-Afasy</p>` : `<button type="button" class="btn-secondaire" data-action="nouvelle-duaa">＋ Ajouter une duaa</button>`}`;
+};
+
+// Boutons de niveau (avec "pas commencé") qui enregistrent tout de suite
+function htmlChoixNiveau(niveau) {
+  return `<div class="choix-niveaux">
+    ${ORDRE_NIVEAUX.map((n) => `<button type="button" data-role="niveau" data-niveau="${n}" style="--c:${NIVEAUX[n].couleur}" class="${n === niveau ? "actif" : ""}"><span class="rond"></span>${NIVEAUX[n].label}</button>`).join("")}
+    ${niveau ? `<button type="button" class="pas-commence" data-role="niveau" data-niveau="">Remettre à « pas commencé »</button>` : ""}
+  </div>`;
+}
+
+function brancherNiveau(f, table, element, rouvrir) {
+  $$('[data-role="niveau"]', f).forEach((b) => b.addEventListener("click", async () => {
+    const niveau = b.dataset.niveau || null;
+    if (niveau === element.niveau) return;
+    try {
+      await db.modifier(table, element.id, { niveau, date_niveau: niveau ? aujourdhui() : null });
+      await recharger(table === "sourates" ? "sourates" : "duaa");
+      afficher();
+      rouvrir();
+      toast(niveau === "acquis" ? "Bravo Marilou ! 🎉" : "Enregistré ✓");
+    } catch (e) { erreur(e); }
+  }));
+}
+
+function htmlRecitations(refType, refId) {
+  const liste = audiosLies(refType, refId).filter((a) => a.categorie !== "prononciation");
+  return liste.length
+    ? `<section class="carte liste-sons">${liste.map((a) => htmlAudio(a, { sansCategorie: true })).join("")}</section>`
+    : `<p class="aide">Pas encore d'enregistrement.</p>`;
+}
+
+function ficheSourate(id) {
+  const s = S.sourates.find((x) => x.id === Number(id));
+  if (!s) return;
+  const html = `
+    <div class="ar grand-ar" lang="ar">سورة ${esc(s.nom_ar)}</div>
+    <p class="sous-titre centre">Sourate n° ${s.id} · ${s.versets} versets</p>
+    <div class="deux-boutons">
+      <button type="button" class="btn-principal" data-action="ecouter-sourate" data-id="${s.id}" data-lecture="sourate-${s.id}">▶ Écouter</button>
+      <button type="button" class="btn-secondaire ${LECTEUR.boucle ? "actif" : ""}" data-role="boucle">🔁 En boucle${LECTEUR.boucle ? " ✓" : ""}</button>
+    </div>
+    <div class="titre-section">Niveau${s.date_niveau ? ` <span class="depuis">depuis le ${dateCourte(s.date_niveau)}</span>` : ""}</div>
+    ${htmlChoixNiveau(s.niveau)}
+    <div class="titre-section">Ses récitations</div>
+    ${htmlRecitations("sourate", s.id)}
+    <button type="button" class="btn-secondaire" data-role="enregistrer">🎙️ Enregistrer Marilou</button>`;
+  ouvrirFeuille(s.nom, html, (f) => {
+    brancherNiveau(f, "sourates", s, () => ficheSourate(s.id));
+    $('[data-role="boucle"]', f).addEventListener("click", () => {
+      LECTEUR.boucle = !LECTEUR.boucle;
+      if (LECTEUR.audio) LECTEUR.audio.loop = LECTEUR.boucle;
+      majLecteur();
+      ficheSourate(s.id);
+    });
+    $('[data-role="enregistrer"]', f).addEventListener("click", () => formEnregistrement({
+      titre: "Marilou récite " + s.nom, categorie: "recitation", ref_type: "sourate", ref_id: String(s.id),
+      champs: false, apres: () => ficheSourate(s.id),
+    }));
+    majLecteur();
+  });
+}
+
+function ficheDuaa(id) {
+  const d = S.duaa.find((x) => x.id === id);
+  if (!d) return;
+  const modeles = audiosLies("duaa", d.id).filter((a) => a.categorie === "prononciation");
+  const html = `
+    <div class="ar texte-duaa" lang="ar" dir="rtl">${esc(d.texte_ar)}</div>
+    ${d.traduction ? `<p class="traduction">${esc(d.traduction)}</p>` : ""}
+    <div class="deux-boutons">
+      ${modeles.length
+        ? `<button type="button" class="btn-principal" data-action="jouer-audio" data-id="${modeles[0].id}" data-lecture="audio-${modeles[0].id}">▶ Écouter (votre voix)</button>`
+        : `<button type="button" class="btn-principal" data-role="voix">🔊 Écouter</button>`}
+      <button type="button" class="btn-secondaire" data-role="modele">🎙️ ${modeles.length ? "Refaire" : "Enregistrer"} votre voix</button>
+    </div>
+    ${modeles.length ? `<button type="button" class="lien-discret" data-role="voix">ou écouter la voix automatique du téléphone</button>` : ""}
+    <div class="titre-section">Niveau${d.date_niveau ? ` <span class="depuis">depuis le ${dateCourte(d.date_niveau)}</span>` : ""}</div>
+    ${htmlChoixNiveau(d.niveau)}
+    <div class="titre-section">Ses récitations</div>
+    ${htmlRecitations("duaa", d.id)}
+    <button type="button" class="btn-secondaire" data-role="enregistrer">🎙️ Enregistrer Marilou</button>
+    <details class="modifier"><summary>Modifier ou supprimer la duaa</summary>
+      <div data-role="edition"></div>
+    </details>`;
+  ouvrirFeuille(d.titre, html, (f) => {
+    brancherNiveau(f, "duaa", d, () => ficheDuaa(d.id));
+    $$('[data-role="voix"]', f).forEach((b) => b.addEventListener("click", () => direArabe(d.texte_ar)));
+    $('[data-role="modele"]', f).addEventListener("click", () => formEnregistrement({
+      titre: d.titre + " (votre voix)", categorie: "prononciation", ref_type: "duaa", ref_id: d.id,
+      champs: false, remplacer: true, apres: () => ficheDuaa(d.id),
+    }));
+    $('[data-role="enregistrer"]', f).addEventListener("click", () => formEnregistrement({
+      titre: "Marilou récite : " + d.titre.toLowerCase(), categorie: "recitation", ref_type: "duaa", ref_id: d.id,
+      champs: false, apres: () => ficheDuaa(d.id),
+    }));
+    $('[data-role="edition"]', f).innerHTML = htmlFormDuaa(d);
+    brancherFormDuaa($('[data-role="edition"] form', f), d);
+    majLecteur();
+  });
+}
+
+function htmlFormDuaa(d) {
+  return `<form>
+    <label class="champ"><span>Titre</span><input name="titre" required value="${esc(d ? d.titre : "")}" placeholder="Ex. : En se regardant dans le miroir"></label>
+    <label class="champ"><span>Texte en arabe (avec harakat)</span><textarea name="texte_ar" class="ar" dir="rtl" lang="ar" required>${esc(d ? d.texte_ar : "")}</textarea></label>
+    <label class="champ"><span>Traduction (facultatif)</span><textarea name="traduction">${esc(d ? d.traduction : "")}</textarea></label>
+    <button type="submit" class="btn-${d ? "secondaire" : "principal"}">Enregistrer</button>
+    ${d ? `<button type="button" class="btn-danger" data-role="supprimer-duaa">Supprimer la duaa</button>` : ""}
+  </form>`;
+}
+
+function brancherFormDuaa(form, d) {
+  form.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    pendant($('button[type="submit"]', form), "Enregistrement…", async () => {
+      const valeurs = { titre: form.titre.value.trim(), texte_ar: form.texte_ar.value.trim(), traduction: form.traduction.value.trim() };
+      if (d) await db.modifier("duaa", d.id, valeurs);
+      else await db.ajouter("duaa", [{ id: nouvelId(), ...valeurs, niveau: null, date_niveau: null, ordre: S.duaa.reduce((m, x) => Math.max(m, x.ordre), 0) + 1 }]);
+      await recharger("duaa");
+      fermerFeuille();
+      afficher();
+      toast("Duaa enregistrée ✓");
+    });
+  });
+  const suppr = $('[data-role="supprimer-duaa"]', form);
+  if (suppr) suppr.addEventListener("click", () => {
+    if (!confirm("Supprimer cette duaa ?")) return;
+    pendant(suppr, "Suppression…", async () => {
+      await db.supprimer("duaa", d.id);
+      await recharger("duaa");
+      fermerFeuille();
+      afficher();
+    });
+  });
+}
+
+// =====================================================================
+//  PLUS : les autres parties et les réglages
+// =====================================================================
+VUES.plus = () => {
+  const auj = aujourdhui();
+  const nbCreneaux = S.creneaux.filter((c) => !c.date_fin || c.date_fin >= auj).length;
+  const nbSons = S.audios.filter((a) => a.categorie !== "prononciation").length;
+  const cartes = [
+    ["emploi", "🗓️", "Emploi du temps", nbCreneaux ? `${nbCreneaux} activité${nbCreneaux > 1 ? "s" : ""} par semaine` : "Ballet, ateliers…"],
+    ["idees", "💡", "Boîte à idées", S.idees.length ? `${S.idees.length} idée${S.idees.length > 1 ? "s" : ""}` : "Le mini Pinterest"],
+    ["arabe", "🌙", "Arabe", S.vocabulaire.length ? `${S.vocabulaire.length} fiche${S.vocabulaire.length > 1 ? "s" : ""} de vocabulaire` : "Vocabulaire, comptines"],
+    ["audio", "🎧", "Audio", nbSons ? `${nbSons} son${nbSons > 1 ? "s" : ""}` : "Histoires, enregistrements"],
+  ];
+  return `
+    <div class="grille-plus">
+      ${cartes.map(([vue, emoji, titre, sous]) => `
+        <button type="button" class="carte-plus" data-action="vue" data-vue="${vue}">
+          <span class="emoji">${emoji}</span><span class="titre">${titre}</span><span class="sous">${sous}</span>
+        </button>`).join("")}
+      <button type="button" class="carte-plus" data-action="themes">
+        <span class="emoji">🎨</span><span class="titre">Thèmes</span><span class="sous">${S.themes.length ? S.themes.length + " thème" + (S.themes.length > 1 ? "s" : "") : "Un toutes les 2 semaines"}</span>
+      </button>
+    </div>
+    <div class="titre-section">Réglages</div>
+    <div class="menu-liste">
+      <button type="button" data-action="actualiser">🔄 Actualiser</button>
+      <button type="button" data-action="prenom">👤 Mon prénom${S.prenom ? " : " + esc(S.prenom) : ""}</button>
+      ${MODE_DEMO ? "" : `<button type="button" data-action="deconnexion">🚪 Se déconnecter</button>`}
+      <div class="petit">Marilou École · version 2${MODE_DEMO ? " · mode démo" : ""}</div>
+    </div>`;
+};
+
+// =====================================================================
+//  MODE DÉMO : données de départ de la version 2
+// =====================================================================
+async function remplirDemoV2() {
+  localStorage.setItem("marilou-demo-v2", "1");
+  const auj = aujourdhui();
+  await db.ajouter("creneaux", window.CRENEAUX_DEPART.map(([titre, type, jour, heure_debut, heure_fin]) =>
+    ({ id: nouvelId(), titre, type, jour, heure_debut, heure_fin, date_debut: auj, date_fin: null, notes: "" })));
+  await db.ajouter("sourates", window.SOURATES.map(([id, nom, nom_ar, versets]) => {
+    const connue = window.SOURATES_CONNUES.includes(id);
+    return { id, nom, nom_ar, versets, niveau: connue ? "a_confirmer" : null, date_niveau: connue ? auj : null };
+  }));
+  await db.ajouter("duaa", window.DUAA.map(([titre, texte_ar, traduction, niveau], i) =>
+    ({ id: nouvelId(), titre, texte_ar, traduction, niveau, date_niveau: niveau ? auj : null, ordre: i + 1 })));
+}
+
+// =====================================================================
+//  ACTIONS de la version 2
+// =====================================================================
+Object.assign(ACTIONS, {
+  // Lecteur
+  "lecture-pause": () => { if (LECTEUR.audio) { if (LECTEUR.audio.paused) LECTEUR.audio.play(); else LECTEUR.audio.pause(); } },
+  "lecture-stop": () => arreterLecture(),
+  "lecture-boucle": () => { LECTEUR.boucle = !LECTEUR.boucle; if (LECTEUR.audio) LECTEUR.audio.loop = LECTEUR.boucle; majLecteur(); },
+  "jouer-audio": (el) => {
+    const a = S.audios.find((x) => x.id === el.dataset.id);
+    if (!a) return;
+    if (!S.sons[a.chemin]) { toast("Son introuvable. Actualise l'appli."); return; }
+    jouer("audio-" + a.id, a.titre, [S.sons[a.chemin]]);
+  },
+
+  // Audio
+  "filtre-audio": (el) => { S.filtreAudio = el.dataset.filtre; afficher(); },
+  "nouvel-enregistrement": (el) => formEnregistrement({ categorie: el.dataset.categorie || (S.filtreAudio && S.filtreAudio !== "tous" ? S.filtreAudio : "histoire") }),
+  "nouveau-lien": (el) => formLienAudio(el.dataset.categorie || "histoire"),
+  "modifier-audio": (el) => formModifierAudio(S.audios.find((x) => x.id === el.dataset.id)),
+
+  // Emploi du temps
+  seance: (el) => ficheSeance(el.dataset.id, el.dataset.date),
+  "nouveau-creneau": () => formCreneau(null),
+  "modifier-creneau": (el) => formCreneau(S.creneaux.find((c) => c.id === el.dataset.id)),
+
+  // Idées
+  "nouvelle-idee": () => formIdee(null),
+  idee: (el) => ficheIdee(el.dataset.id),
+
+  // Arabe
+  "nouvelle-fiche-vocab": () => formVocabulaire(null),
+  "fiche-vocab": (el) => ficheVocabulaire(el.dataset.id),
+
+  // Coran et duaa
+  "onglet-coran": (el) => { S.ongletCoran = el.value; afficher(); },
+  "ecouter-sourate": (el) => {
+    const s = S.sourates.find((x) => x.id === Number(el.dataset.id));
+    if (s) jouer("sourate-" + s.id, "Sourate " + s.nom + " · Al-Afasy", sourcesSourate(s.id));
+  },
+  sourate: (el) => ficheSourate(el.dataset.id),
+  duaa: (el) => ficheDuaa(el.dataset.id),
+  "nouvelle-duaa": () => {
+    ouvrirFeuille("Nouvelle duaa", htmlFormDuaa(null), (f) => brancherFormDuaa($("form", f), null));
+  },
+});

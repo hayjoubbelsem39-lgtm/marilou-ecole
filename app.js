@@ -1,6 +1,8 @@
 // =====================================================================
 //  MARILOU ÉCOLE
-//  Suivi de l'instruction de Marilou : calendrier, journal, compétences.
+//  Suivi de l'instruction de Marilou.
+//  Ce fichier : le socle (stockage, navigation), le calendrier, le journal
+//  et les compétences. Les autres parties sont dans parties.js.
 // =====================================================================
 "use strict";
 
@@ -128,20 +130,21 @@ function stockageSupabase(sb) {
     async supprimer(table, id) {
       await verifier(await sb.from(table).delete().eq("id", id));
     },
-    async envoyerPhoto(blob) {
-      const chemin = new Date().getFullYear() + "/" + nouvelId() + ".jpg";
-      await verifier(await sb.storage.from("photos").upload(chemin, blob, { contentType: "image/jpeg" }));
+    // Fichiers : "photos" (images) ou "audios" (enregistrements)
+    async envoyerFichier(espace, blob, extension, type) {
+      const chemin = new Date().getFullYear() + "/" + nouvelId() + "." + extension;
+      await verifier(await sb.storage.from(espace).upload(chemin, blob, { contentType: type }));
       return chemin;
     },
-    async adressesPhotos(chemins) {
+    async adresses(espace, chemins) {
       if (!chemins.length) return {};
-      const liste = await verifier(await sb.storage.from("photos").createSignedUrls(chemins, 60 * 60 * 12));
+      const liste = await verifier(await sb.storage.from(espace).createSignedUrls(chemins, 60 * 60 * 12));
       const res = {};
       liste.forEach((x) => { if (x.signedUrl) res[x.path] = x.signedUrl; });
       return res;
     },
-    async supprimerPhotos(chemins) {
-      if (chemins.length) await sb.storage.from("photos").remove(chemins);
+    async supprimerFichiers(espace, chemins) {
+      if (chemins.length) await sb.storage.from(espace).remove(chemins);
     },
   };
 }
@@ -155,13 +158,14 @@ function stockageDemo() {
     themes: [["activites", "theme_id", "vider"]],
     activites: [["journal", "activite_id", "vider"]],
     competences: [["competences_historique", "competence_id", "supprimer"]],
+    creneaux: [["creneaux_annules", "creneau_id", "supprimer"]],
   };
   return {
     async lister(table) { return (lire()[table] || []).slice(); },
     async ajouter(table, lignes) {
       const d = lire();
       const maintenant = new Date().toISOString();
-      const ajout = (Array.isArray(lignes) ? lignes : [lignes]).map((l) => ({ created_at: maintenant, ...l }));
+      const ajout = (Array.isArray(lignes) ? lignes : [lignes]).map((l) => ({ id: nouvelId(), created_at: maintenant, ...l }));
       d[table] = (d[table] || []).concat(ajout);
       ecrire(d);
       return ajout;
@@ -182,25 +186,25 @@ function stockageDemo() {
       });
       ecrire(d);
     },
-    async envoyerPhoto(blob) {
-      const chemin = "demo/" + nouvelId() + ".jpg";
+    async envoyerFichier(espace, blob, extension) {
+      const chemin = "demo/" + nouvelId() + "." + extension;
       const url = await new Promise((ok, ko) => {
         const r = new FileReader();
         r.onload = () => ok(r.result);
         r.onerror = ko;
         r.readAsDataURL(blob);
       });
-      try { localStorage.setItem("marilou-demo-photo:" + chemin, url); }
-      catch (e) { throw new Error("Mémoire pleine : le mode démo ne peut pas garder plus de photos."); }
+      try { localStorage.setItem("marilou-demo-fichier:" + espace + "/" + chemin, url); }
+      catch (e) { throw new Error("Mémoire pleine : le mode démo ne peut pas garder plus de fichiers."); }
       return chemin;
     },
-    async adressesPhotos(chemins) {
+    async adresses(espace, chemins) {
       const res = {};
-      chemins.forEach((c) => { const u = localStorage.getItem("marilou-demo-photo:" + c); if (u) res[c] = u; });
+      chemins.forEach((c) => { const u = localStorage.getItem("marilou-demo-fichier:" + espace + "/" + c); if (u) res[c] = u; });
       return res;
     },
-    async supprimerPhotos(chemins) {
-      chemins.forEach((c) => localStorage.removeItem("marilou-demo-photo:" + c));
+    async supprimerFichiers(espace, chemins) {
+      chemins.forEach((c) => localStorage.removeItem("marilou-demo-fichier:" + espace + "/" + c));
     },
   };
 }
@@ -217,7 +221,10 @@ const S = {
   filtre: "tous",            // filtre des compétences
   prenom: "",
   themes: [], activites: [], journal: [], competences: [], historique: [],
+  creneaux: [], annules: [], idees: [], vocabulaire: [], sourates: [], duaa: [], audios: [],
+  v2Manquante: false,        // la base n'a pas encore les tables de la version 2
   photos: {},                // chemin -> adresse affichable
+  sons: {},                  // chemin -> adresse des enregistrements audio
   photosLues: 0,             // moment de la dernière lecture des adresses
   chargeLe: 0,
 };
@@ -228,14 +235,34 @@ const TABLES = {
   journal: "journal",
   competences: "competences",
   historique: "competences_historique",
+  // version 2
+  creneaux: "creneaux",
+  annules: "creneaux_annules",
+  idees: "idees",
+  vocabulaire: "vocabulaire",
+  sourates: "sourates",
+  duaa: "duaa",
+  audios: "audios",
 };
+const TABLES_V2 = ["creneaux", "annules", "idees", "vocabulaire", "sourates", "duaa", "audios"];
 
 async function recharger(...noms) {
   const liste = noms.length ? noms : Object.keys(TABLES);
-  const res = await Promise.all(liste.map((n) => db.lister(TABLES[n])));
+  let v2Absente = false;
+  const res = await Promise.all(liste.map(async (n) => {
+    try {
+      return await db.lister(TABLES[n]);
+    } catch (e) {
+      // Tables de la version 2 pas encore créées dans Supabase : l'appli continue sans elles
+      if (TABLES_V2.includes(n)) { v2Absente = true; return []; }
+      throw e;
+    }
+  }));
   liste.forEach((n, i) => { S[n] = res[i]; });
+  if (liste.some((n) => TABLES_V2.includes(n))) S.v2Manquante = v2Absente;
   S.chargeLe = Date.now();
-  if (liste.includes("journal")) await chargerPhotos();
+  if (liste.some((n) => ["journal", "idees", "vocabulaire"].includes(n))) await chargerPhotos();
+  if (liste.includes("audios")) await chargerSons();
 }
 
 async function chargerPhotos() {
@@ -244,10 +271,21 @@ async function chargerPhotos() {
     S.photos = {};
     S.photosLues = Date.now();
   }
-  const manquantes = [...new Set(S.journal.flatMap((e) => e.photos || []))].filter((c) => !S.photos[c]);
+  const toutes = [...S.journal, ...S.idees, ...S.vocabulaire].flatMap((e) => e.photos || []);
+  const manquantes = [...new Set(toutes)].filter((c) => !S.photos[c]);
   if (!manquantes.length) return;
   try {
-    Object.assign(S.photos, await db.adressesPhotos(manquantes));
+    Object.assign(S.photos, await db.adresses("photos", manquantes));
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+async function chargerSons() {
+  const manquants = [...new Set(S.audios.map((a) => a.chemin).filter(Boolean))].filter((c) => !S.sons[c]);
+  if (!manquants.length) return;
+  try {
+    Object.assign(S.sons, await db.adresses("audios", manquants));
   } catch (e) {
     console.error(e);
   }
@@ -283,25 +321,38 @@ const ICONES = {
   calendrier: svg('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
   journal: svg('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/>'),
   competences: svg('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'),
+  coran: svg('<path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5z"/><path d="M12 6v13"/>'),
+  plus: svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'),
 };
 
-const TITRES = { calendrier: "Calendrier", journal: "Journal", competences: "Compétences" };
+// Les vues : les 5 onglets du bas, et les parties rangées dans "Plus"
+const TITRES = {
+  calendrier: "Calendrier", journal: "Journal", competences: "Compétences",
+  coran: "Coran et duaa", plus: "Plus",
+  emploi: "Emploi du temps", idees: "Boîte à idées", arabe: "Arabe", audio: "Audio",
+};
+const SOUS_VUES = ["emploi", "idees", "arabe", "audio"]; // ouvertes depuis "Plus"
+const VUES = {};  // nom -> fonction qui renvoie le HTML (remplie plus bas et dans parties.js)
 
 function afficherAppli() {
   $("#app").innerHTML = `
     <header class="entete">
-      <div>
+      <button type="button" class="btn-icone retour" data-action="vue" data-vue="plus" aria-label="Retour" hidden>‹</button>
+      <div class="entete-titres">
         <div class="marque">Marilou École</div>
         <h1 id="titre-vue"></h1>
       </div>
-      <button type="button" class="btn-icone" data-action="menu" aria-label="Menu">⋯</button>
     </header>
     ${MODE_DEMO ? `<div class="bandeau-demo">Mode démo : les données restent sur cet appareil.</div>` : ""}
+    <div id="bandeau-v2"></div>
     <main id="contenu"></main>
+    <div id="lecteur" hidden></div>
     <nav class="onglets">
       <button type="button" class="onglet" data-action="vue" data-vue="calendrier">${ICONES.calendrier}Calendrier</button>
       <button type="button" class="onglet" data-action="vue" data-vue="journal">${ICONES.journal}Journal</button>
       <button type="button" class="onglet" data-action="vue" data-vue="competences">${ICONES.competences}Compétences</button>
+      <button type="button" class="onglet" data-action="vue" data-vue="coran">${ICONES.coran}Coran</button>
+      <button type="button" class="onglet" data-action="vue" data-vue="plus">${ICONES.plus}Plus</button>
     </nav>`;
   afficher();
 }
@@ -309,11 +360,16 @@ function afficherAppli() {
 function afficher() {
   const contenu = $("#contenu");
   if (!contenu) return;
+  const sousVue = SOUS_VUES.includes(S.vue);
   $("#titre-vue").textContent = TITRES[S.vue];
-  $$(".onglet").forEach((b) => b.classList.toggle("actif", b.dataset.vue === S.vue));
-  if (S.vue === "calendrier") contenu.innerHTML = vueCalendrier();
-  if (S.vue === "journal") contenu.innerHTML = vueJournal();
-  if (S.vue === "competences") contenu.innerHTML = vueCompetences();
+  $(".entete .retour").hidden = !sousVue;
+  $$(".onglet").forEach((b) => b.classList.toggle("actif", b.dataset.vue === (sousVue ? "plus" : S.vue)));
+  // Rappel tant que la base n'a pas été mise à jour pour la version 2
+  $("#bandeau-v2").innerHTML = S.v2Manquante && !MODE_DEMO
+    ? `<div class="bandeau-demo">⚠️ Base de données à mettre à jour (fichier supabase/v2.sql) : emploi du temps, idées, arabe, Coran et audio ne peuvent pas encore enregistrer.</div>`
+    : "";
+  contenu.innerHTML = VUES[S.vue]();
+  if (typeof majLecteur === "function") majLecteur();
 }
 
 // ---------------------------------------------------------------------
@@ -348,8 +404,10 @@ function vueCalendrier() {
   for (let n = 1; n <= nbJours; n++) {
     const cle = S.mois.slice(0, 8) + String(n).padStart(2, "0");
     const t = themeDuJour(cle);
-    const acts = activitesDuJour(cle);
-    const points = acts.slice(0, 4).map((a) => `<i class="pt ${a.type === "atelier" ? "atelier" : ""} ${a.fait ? "fait" : ""}"></i>`).join("");
+    const points = [
+      ...seancesDuJour(cle).filter((x) => !x.annulee).map((x) => `<i class="pt ${x.creneau.type}"></i>`),
+      ...activitesDuJour(cle).map((a) => `<i class="pt ${a.type === "atelier" ? "atelier" : ""} ${a.fait ? "fait" : ""}"></i>`),
+    ].slice(0, 4).join("");
     const classes = ["case", cle === auj && "aujourdhui", cle === S.jour && "choisi", cle < auj && "passe"].filter(Boolean).join(" ");
     cases += `<button type="button" class="${classes}" data-action="jour" data-jour="${cle}"
       ${t ? `style="--fond-theme:${esc(t.couleur)}30"` : ""} aria-label="${dateLongue(cle)}">
@@ -357,10 +415,13 @@ function vueCalendrier() {
   }
   const nomMois = premier.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
 
-  // Liste du jour choisi
-  const acts = activitesDuJour(S.jour);
-  const liste = acts.length
-    ? acts.map(htmlActivite).join("")
+  // Liste du jour choisi : séances de l'emploi du temps + activités, par heure
+  const elements = [
+    ...seancesDuJour(S.jour).map((x) => ({ heure: x.creneau.heure_debut, html: htmlSeance(x) })),
+    ...activitesDuJour(S.jour).map((a) => ({ heure: a.heure, html: htmlActivite(a) })),
+  ].sort((a, b) => (a.heure || "99").localeCompare(b.heure || "99"));
+  const liste = elements.length
+    ? elements.map((x) => x.html).join("")
     : `<div class="vide" style="padding:14px">Rien de prévu ce jour-là.</div>`;
 
   return `
@@ -375,6 +436,7 @@ function vueCalendrier() {
       <div class="legende">
         <span><i style="background:var(--principal)"></i>Activité</span>
         <span><i style="background:var(--atelier)"></i>Atelier</span>
+        <span><i style="background:var(--loisir)"></i>Loisir</span>
         ${S.mois !== premierDuMois(auj) || S.jour !== auj ? `<button type="button" class="aujourdhui-btn" data-action="aujourdhui" style="margin-left:auto;color:var(--principal);font-weight:600">Aujourd'hui</button>` : ""}
       </div>
     </section>
@@ -399,6 +461,8 @@ function htmlActivite(a) {
     </div>
   </div>`;
 }
+
+VUES.calendrier = () => vueCalendrier();
 
 // ---------------------------------------------------------------------
 //  VUE JOURNAL
@@ -431,6 +495,8 @@ function vueJournal() {
   });
   return html;
 }
+
+VUES.journal = () => vueJournal();
 
 // ---------------------------------------------------------------------
 //  VUE COMPÉTENCES
@@ -476,6 +542,8 @@ function vueCompetences() {
     ${groupes || `<div class="vide"><div class="grand">✅</div>Aucune compétence ${S.filtre === "tous" ? "pour l'instant" : "à ce niveau"}.</div>`}
     <button type="button" class="btn-principal" data-action="nouvelle-competence">＋ Ajouter une compétence</button>`;
 }
+
+VUES.competences = () => vueCompetences();
 
 // ---------------------------------------------------------------------
 //  FEUILLES (fenêtres qui montent du bas de l'écran)
@@ -544,24 +612,24 @@ function optionsThemes(choisi) {
     `<option value="${t.id}" ${t.id === choisi ? "selected" : ""}>${esc(t.titre)} (${dateCourte(t.date_debut)})</option>`).join("");
 }
 
-function formActivite(a) {
+function formActivite(a, pre = {}) {
   const neuve = !a;
-  const date = a ? a.date : S.jour;
-  const themeChoisi = a ? a.theme_id : (themeDuJour(date) || {}).id;
+  const date = a ? a.date : (pre.date || S.jour);
+  const themeChoisi = a ? a.theme_id : (pre.theme_id || (themeDuJour(date) || {}).id);
   const html = `<form>
     <div class="champ"><div class="segments">
       <label><input type="radio" name="type" value="activite" ${!a || a.type === "activite" ? "checked" : ""}><span>Activité</span></label>
       <label><input type="radio" name="type" value="atelier" ${a && a.type === "atelier" ? "checked" : ""}><span>Atelier Montessori</span></label>
     </div></div>
     <label class="champ"><span>Titre</span>
-      <input name="titre" required value="${esc(a ? a.titre : "")}" placeholder="Ex. : Compter avec des pâtes"></label>
+      <input name="titre" required value="${esc(a ? a.titre : pre.titre || "")}" placeholder="Ex. : Compter avec des pâtes"></label>
     <div class="champ-ligne">
       <label class="champ"><span>Date</span><input type="date" name="date" required value="${date}"></label>
       <label class="champ"><span>Heure (facultatif)</span><input type="time" name="heure" value="${esc(a ? a.heure : "")}"></label>
     </div>
     <label class="champ"><span>Thème</span><select name="theme_id">${optionsThemes(themeChoisi)}</select></label>
     <label class="champ"><span>Description (facultatif)</span>
-      <textarea name="description" placeholder="Matériel, déroulé, idées…">${esc(a ? a.description : "")}</textarea></label>
+      <textarea name="description" placeholder="Matériel, déroulé, idées…">${esc(a ? a.description : pre.description || "")}</textarea></label>
     ${neuve ? `<label class="champ"><span>Répéter chaque semaine</span><select name="repeter">
       <option value="1">Non</option><option value="4">Pendant 4 semaines</option>
       <option value="8">Pendant 8 semaines</option><option value="12">Pendant 12 semaines</option></select></label>` : ""}
@@ -571,7 +639,7 @@ function formActivite(a) {
 
   ouvrirFeuille(neuve ? "Nouvelle activité" : "Modifier l'activité", html, (f) => {
     const form = $("form", f);
-    let themeTouche = !neuve;
+    let themeTouche = !neuve || !!pre.theme_id;
     form.theme_id.addEventListener("change", () => { themeTouche = true; });
     form.date.addEventListener("change", () => {
       if (!themeTouche && form.date.value) form.theme_id.value = (themeDuJour(form.date.value) || {}).id || "";
@@ -607,6 +675,7 @@ function formActivite(a) {
         await recharger("activites");
         S.jour = valeurs.date;
         S.mois = premierDuMois(valeurs.date);
+        S.vue = "calendrier";
         fermerFeuille();
         afficher();
         toast(neuve && Number(form.repeter.value) > 1 ? `${form.repeter.value} activités ajoutées` : "Enregistré ✓");
@@ -736,11 +805,68 @@ async function reduirePhoto(fichier, tailleMax) {
   return new Promise((ok) => canvas.toBlob(ok, "image/jpeg", 0.82));
 }
 
+// Zone "Photos" réutilisable dans les formulaires (journal, idées, vocabulaire)
+function selecteurPhotos(zone, cheminsDeDepart) {
+  // déjà en ligne { chemin } ou nouvelles { blob, url }
+  const photos = (cheminsDeDepart || []).map((chemin) => ({ chemin }));
+
+  function dessiner() {
+    zone.innerHTML = photos.map((p, i) => {
+      const src = p.url || S.photos[p.chemin] || "";
+      return `<div class="ph">${src ? `<img src="${esc(src)}" alt="">` : ""}
+        <button type="button" class="retirer" data-role="retirer" data-i="${i}" aria-label="Retirer la photo">✕</button></div>`;
+    }).join("") + `<label class="ajout-photo"><span class="ico">📷</span>Ajouter
+      <input type="file" accept="image/*" multiple data-role="fichiers"></label>`;
+  }
+  dessiner();
+
+  zone.addEventListener("click", (ev) => {
+    const b = ev.target.closest('[data-role="retirer"]');
+    if (!b) return;
+    photos.splice(Number(b.dataset.i), 1);
+    dessiner();
+  });
+  zone.addEventListener("change", async (ev) => {
+    if (ev.target.dataset.role !== "fichiers") return;
+    for (const fichier of [...ev.target.files]) {
+      try {
+        const blob = await reduirePhoto(fichier, MODE_DEMO ? 900 : 1600);
+        photos.push({ blob, url: URL.createObjectURL(blob) });
+      } catch (err) { erreur(err); }
+    }
+    dessiner();
+  });
+
+  return {
+    nombre: () => photos.length,
+    // Envoie les nouvelles photos et renvoie la liste complète des chemins
+    async envoyer(bouton) {
+      const chemins = [];
+      const aEnvoyer = photos.filter((p) => !p.chemin).length;
+      let n = 0;
+      for (const p of photos) {
+        if (!p.chemin) {
+          n++;
+          if (bouton) bouton.textContent = `Envoi des photos (${n}/${aEnvoyer})…`;
+          p.chemin = await db.envoyerFichier("photos", p.blob, "jpg", "image/jpeg");
+          S.photos[p.chemin] = p.url;
+        }
+        chemins.push(p.chemin);
+      }
+      return chemins;
+    },
+  };
+}
+
+// Supprime du stockage les photos qui ne sont plus utilisées
+function supprimerPhotosRetirees(avant, apres) {
+  const retirees = (avant || []).filter((c) => !(apres || []).includes(c));
+  if (retirees.length) db.supprimerFichiers("photos", retirees).catch(console.error);
+}
+
 function formEntree(e, preRempli = {}) {
   const neuve = !e;
   const v = e || { date: S.jour, titre: "", texte: "", domaine: "", photos: [], activite_id: null, ...preRempli };
-  // Liste des photos du formulaire : déjà en ligne { chemin } ou nouvelles { blob, url }
-  let photos = (v.photos || []).map((chemin) => ({ chemin }));
 
   const html = `<form>
     <label class="champ"><span>Date</span><input type="date" name="date" required value="${v.date}"></label>
@@ -757,56 +883,17 @@ function formEntree(e, preRempli = {}) {
 
   ouvrirFeuille(neuve ? "Nouvelle entrée" : "Modifier l'entrée", html, (f) => {
     const form = $("form", f);
-    const zone = $('[data-role="photos"]', f);
-
-    function dessinerPhotos() {
-      zone.innerHTML = photos.map((p, i) => {
-        const src = p.url || S.photos[p.chemin] || "";
-        return `<div class="ph">${src ? `<img src="${esc(src)}" alt="">` : ""}
-          <button type="button" class="retirer" data-role="retirer" data-i="${i}" aria-label="Retirer la photo">✕</button></div>`;
-      }).join("") + `<label class="ajout-photo"><span class="ico">📷</span>Ajouter
-        <input type="file" accept="image/*" multiple data-role="fichiers"></label>`;
-    }
-    dessinerPhotos();
-
-    zone.addEventListener("click", (ev) => {
-      const b = ev.target.closest('[data-role="retirer"]');
-      if (!b) return;
-      photos.splice(Number(b.dataset.i), 1);
-      dessinerPhotos();
-    });
-    zone.addEventListener("change", async (ev) => {
-      if (ev.target.dataset.role !== "fichiers") return;
-      const fichiers = [...ev.target.files];
-      for (const fichier of fichiers) {
-        try {
-          const blob = await reduirePhoto(fichier, MODE_DEMO ? 900 : 1600);
-          photos.push({ blob, url: URL.createObjectURL(blob) });
-        } catch (err) { erreur(err); }
-      }
-      dessinerPhotos();
-    });
+    const photos = selecteurPhotos($('[data-role="photos"]', f), v.photos);
 
     form.addEventListener("submit", (ev) => {
       ev.preventDefault();
-      if (!form.titre.value.trim() && !form.texte.value.trim() && !photos.length) {
+      if (!form.titre.value.trim() && !form.texte.value.trim() && !photos.nombre()) {
         toast("Ajoute au moins un titre, un texte ou une photo.");
         return;
       }
       const bouton = $('button[type="submit"]', form);
       pendant(bouton, "Enregistrement…", async () => {
-        const chemins = [];
-        let n = 0;
-        const aEnvoyer = photos.filter((p) => p.blob).length;
-        for (const p of photos) {
-          if (p.chemin) { chemins.push(p.chemin); continue; }
-          n++;
-          bouton.textContent = `Envoi des photos (${n}/${aEnvoyer})…`;
-          const chemin = await db.envoyerPhoto(p.blob);
-          S.photos[chemin] = p.url;
-          p.chemin = chemin; // si une erreur arrive ensuite, on ne la renvoie pas deux fois
-          chemins.push(chemin);
-        }
+        const chemins = await photos.envoyer(bouton);
         const valeurs = {
           date: form.date.value,
           titre: form.titre.value.trim(),
@@ -818,8 +905,7 @@ function formEntree(e, preRempli = {}) {
           await db.ajouter("journal", [{ id: nouvelId(), ...valeurs, activite_id: v.activite_id || null, auteur: S.prenom }]);
         } else {
           await db.modifier("journal", e.id, valeurs);
-          const retirees = (e.photos || []).filter((c) => !chemins.includes(c));
-          if (retirees.length) await db.supprimerPhotos(retirees).catch(console.error);
+          supprimerPhotosRetirees(e.photos, chemins);
         }
         await recharger("journal");
         fermerFeuille();
@@ -834,7 +920,7 @@ function formEntree(e, preRempli = {}) {
       if (!confirm("Supprimer cette entrée du journal et ses photos ?")) return;
       pendant(suppr, "Suppression…", async () => {
         await db.supprimer("journal", e.id);
-        await db.supprimerPhotos(e.photos || []).catch(console.error);
+        supprimerPhotosRetirees(e.photos, []);
         await recharger("journal");
         fermerFeuille();
         afficher();
@@ -965,18 +1051,8 @@ function ficheCompetence(id) {
 }
 
 // ---------------------------------------------------------------------
-//  MENU, PRÉNOM, CONNEXION
+//  PRÉNOM, CONNEXION
 // ---------------------------------------------------------------------
-function menu() {
-  ouvrirFeuille("Menu", `<div class="menu-liste">
-    <button type="button" data-action="themes">🎨 Gérer les thèmes</button>
-    <button type="button" data-action="actualiser">🔄 Actualiser</button>
-    <button type="button" data-action="prenom">👤 Mon prénom${S.prenom ? " : " + esc(S.prenom) : ""}</button>
-    ${MODE_DEMO ? "" : `<button type="button" data-action="deconnexion">🚪 Se déconnecter</button>`}
-    <div class="petit">Marilou École · version 1${MODE_DEMO ? " · mode démo" : ""}</div>
-  </div>`);
-}
-
 function demanderPrenom(obligatoire) {
   const html = `<form>
     <p style="color:var(--doux);margin-bottom:14px">Il s'affichera à côté de ce que tu notes, pour savoir qui a écrit quoi.</p>
@@ -1039,6 +1115,10 @@ async function entrer(utilisateur) {
       await remplirDemo();
       await recharger();
     }
+    if (MODE_DEMO && !S.sourates.length && !localStorage.getItem("marilou-demo-v2")) {
+      await remplirDemoV2();   // dans parties.js
+      await recharger();
+    }
   } catch (e) {
     console.error(e);
     $("#app").innerHTML = `<div class="connexion"><h1>Oups</h1>
@@ -1064,7 +1144,6 @@ async function remplirDemo() {
 // ---------------------------------------------------------------------
 const ACTIONS = {
   fermer: () => fermerFeuille(),
-  menu: () => menu(),
   vue: (el) => { S.vue = el.dataset.vue; afficher(); window.scrollTo(0, 0); },
 
   // Calendrier
@@ -1108,7 +1187,7 @@ const ACTIONS = {
   competence: (el) => ficheCompetence(el.dataset.id),
   "nouvelle-competence": () => formNouvelleCompetence(),
 
-  // Menu
+  // Plus
   actualiser: async () => { fermerFeuille(); await recharger(); afficher(); toast("À jour ✓"); },
   prenom: () => demanderPrenom(false),
   deconnexion: async () => {
@@ -1155,4 +1234,5 @@ async function demarrer() {
   else ecranConnexion();
 }
 
-demarrer();
+// Démarre une fois tous les fichiers chargés (app.js puis parties.js)
+window.addEventListener("DOMContentLoaded", demarrer);

@@ -3,10 +3,17 @@
 Appli de suivi de l'instruction en famille de Marilou, à installer sur l'écran d'accueil
 (iPhone et Android).
 
-**Version 1 :**
-- 📅 **Calendrier** : activités prévues, ateliers Montessori (répétés chaque semaine) et thèmes (environ un toutes les 2 semaines) ;
+- 📅 **Calendrier** : activités prévues, séances de l'emploi du temps et thèmes (environ un toutes les 2 semaines) ;
 - 📓 **Journal** : ce qu'elle a fait au jour le jour, avec photos ;
-- ✅ **Compétences** : 3 niveaux (En cours / À confirmer / Acquis), avec l'historique de ses progrès.
+- ✅ **Compétences** : 3 niveaux (En cours / À confirmer / Acquis), avec l'historique de ses progrès ;
+- 📖 **Coran et duaa** : Al-Fatiha + Juz' 'Amma (récitations de Mishary Al-Afasy, lecture en boucle),
+  duaa du quotidien, niveaux, enregistrements de Marilou ;
+- 🗓️ **Emploi du temps** : la semaine type (ballet, ateliers…), affichée automatiquement dans le
+  calendrier ; une séance peut être annulée pour un jour précis ;
+- 💡 **Boîte à idées** : idées d'activités avec photos, à planifier dans le calendrier en un geste ;
+- 🌙 **Arabe** : fiches de vocabulaire par thème (un mot par ligne, « مَرْحَبًا — bonjour »),
+  bouton 🔊 (voix du téléphone ou votre enregistrement), comptines ;
+- 🎧 **Audio** : histoires et comptines enregistrées par vous, liens vers des contenus en ligne.
 
 Quand on coche une activité comme faite, l'appli propose de l'écrire directement dans le journal.
 
@@ -27,6 +34,7 @@ Tant que Supabase n'est pas relié (fichier `config.js` vide), l'appli fonctionn
 1. Menu de gauche → **SQL Editor** → *New query*.
 2. Copier-coller **tout** le contenu du fichier [`supabase/schema.sql`](supabase/schema.sql).
 3. Cliquer sur **Run**. Le message *Success* doit apparaître.
+4. Recommencer avec le fichier [`supabase/v2.sql`](supabase/v2.sql) (nouvelle page *New query*).
 
 ### 3. Créer vos deux comptes et fermer les inscriptions
 1. Menu de gauche → **Authentication** → **Users** → *Add user* → *Create new user* :
@@ -63,9 +71,13 @@ accès à rien.
 | Fichier | Rôle |
 |---|---|
 | `index.html` | la page de l'appli |
-| `app.js` | tout le fonctionnement |
+| `app.js` | le socle, le calendrier, le journal, les compétences |
 | `styles.css` | l'apparence |
 | `config.js` | adresse et clé Supabase |
+| `parties.js` | emploi du temps, idées, arabe, Coran et duaa, audio |
+| `donnees.js` | données de départ : sourates, duaa, semaine type |
 | `supabase/schema.sql` | création de la base de données et bilan de départ |
+| `supabase/v2.sql` | tables de la version 2 (fabriqué par `node outils/generer-v2.js`) |
+| `polices/` | police arabe Amiri (licence SIL OFL) |
 | `sw.js`, `manifest.json`, `icones/` | installation sur l'écran d'accueil |
 | `lib/supabase.js` | bibliothèque Supabase (version 2.120.1) |

@@ -5,9 +5,11 @@
 // Seuls les fichiers de l'appli sont concernés : les données (Supabase)
 // passent toujours directement par internet.
 
-const CACHE = "marilou-v2";
+const CACHE = "marilou-v3";
 const FICHIERS = [
-  "./", "index.html", "styles.css", "app.js", "config.js", "lib/supabase.js",
+  "./", "index.html", "styles.css", "config.js", "lib/supabase.js",
+  "donnees.js", "app.js", "parties.js",
+  "polices/amiri-arabe.woff2", "polices/amiri-arabe-gras.woff2",
   "manifest.json", "icones/icone-192.png", "icones/icone-512.png",
   "icones/icone-512-maskable.png", "icones/apple-touch-icon.png"
 ];

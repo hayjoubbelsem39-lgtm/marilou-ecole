@@ -2,6 +2,24 @@
    MARILOU ÉCOLE : styles
    ===================================================== */
 
+/* Écriture arabe soignée (police Amiri, licence OFL), pour bien voir les harakat */
+@font-face {
+  font-family: "Amiri";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(polices/amiri-arabe.woff2) format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+}
+@font-face {
+  font-family: "Amiri";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(polices/amiri-arabe-gras.woff2) format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+}
+
 :root {
   --fond: #faf6f0;
   --carte: #ffffff;
@@ -13,6 +31,7 @@
   --principal-pale: #e3efeb;
   --corail: #e8836a;
   --atelier: #8a6fd1;
+  --loisir: #e0679b;
   --cours: #e05d5d;
   --confirmer: #ee9a2f;
   --acquis: #3fa66b;
@@ -69,7 +88,7 @@ input, textarea { unicode-bidi: plaintext; }
 /* ---------- Structure générale ---------- */
 .entete {
   position: sticky; top: 0; z-index: 10;
-  display: flex; align-items: center; justify-content: space-between;
+  display: flex; align-items: center; gap: 4px;
   padding: calc(10px + var(--haut)) 16px 10px;
   background: rgba(250, 246, 240, 0.94);
   backdrop-filter: blur(8px);
@@ -386,3 +405,176 @@ details.modifier[open] summary { margin-bottom: 8px; }
 
 /* Paragraphes en arabe : chaque ligne prend son propre sens de lecture */
 .entree p, .item-desc, .histo .note { unicode-bidi: plaintext; text-align: start; }
+
+
+/* =====================================================
+   VERSION 2
+   ===================================================== */
+.entete .retour { margin-left: -12px; font-size: 1.8rem; color: var(--principal); }
+.onglet { font-size: 0.7rem; }
+
+/* Texte arabe */
+.ar { font-family: "Amiri", "Geeza Pro", "Noto Naskh Arabic", serif; line-height: 1.9; }
+.grand-ar { font-size: 2rem; text-align: center; line-height: 1.6; margin: 0 0 4px; }
+.texte-duaa {
+  font-size: 1.7rem; text-align: center; line-height: 2.1; background: var(--carte);
+  border-radius: var(--rayon); box-shadow: var(--ombre); padding: 16px 14px; margin-bottom: 12px;
+}
+.traduction { color: var(--doux); font-style: italic; text-align: center; margin-bottom: 16px; }
+.sous-titre { color: var(--doux); margin: -4px 0 14px; }
+.centre { text-align: center; }
+.aide { font-size: 0.85rem; color: var(--pale); }
+.intro { color: var(--doux); font-size: 0.92rem; margin: 2px 4px 14px; }
+.texte-libre { white-space: pre-wrap; unicode-bidi: plaintext; color: #4a4642; }
+.lien-discret { display: block; margin: 8px auto 0; color: var(--doux); font-size: 0.85rem; text-decoration: underline; }
+.depuis { text-transform: none; letter-spacing: 0; font-weight: 600; }
+textarea.ar { font-size: 1.3rem; line-height: 1.9; }
+.saisie-mots { min-height: 180px; }
+
+.deux-boutons { display: flex; gap: 8px; margin-bottom: 14px; }
+.deux-boutons > * { flex: 1; }
+.btn-secondaire.actif { background: var(--principal); color: #fff; }
+a.btn-secondaire, a.btn-principal { text-decoration: none; }
+
+.btn-rond {
+  flex: none; width: 42px; height: 42px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--principal-pale); color: var(--principal); font-size: 1rem; text-decoration: none;
+}
+.btn-rond.discret { background: transparent; color: var(--pale); }
+.btn-rond.voix-perso { background: #e6f5ec; box-shadow: inset 0 0 0 2px var(--acquis); }
+.btn-rond.en-lecture, .btn-principal.en-lecture { background: var(--corail); color: #fff; }
+
+.puces { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 14px; padding-bottom: 2px; }
+.puce {
+  flex: none; padding: 7px 14px; border-radius: 999px; background: var(--carte); box-shadow: var(--ombre);
+  font-size: 0.88rem; font-weight: 600; color: var(--doux);
+}
+.puce.actif { background: var(--principal); color: #fff; }
+
+/* Barre de lecture */
+#lecteur {
+  position: fixed; left: 8px; right: 8px; z-index: 19;
+  bottom: calc(66px + var(--bas));
+  max-width: 624px; margin: 0 auto;
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 6px 6px 8px; border-radius: 16px;
+  background: #2b2a28; color: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+}
+#lecteur[hidden] { display: none; }
+#lecteur .btn-lecture { width: 40px; height: 40px; border-radius: 50%; background: var(--corail); color: #fff; font-size: 0.95rem; }
+#lecteur .lecteur-titre { flex: 1; min-width: 0; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#lecteur .btn-icone { color: #ddd; width: 40px; height: 40px; font-size: 1.05rem; }
+#lecteur .btn-icone.actif { background: rgba(255, 255, 255, 0.18); }
+body.avec-lecteur main { padding-bottom: calc(150px + var(--bas)); }
+body.avec-lecteur .toast { bottom: calc(140px + var(--bas)); }
+
+/* Plus */
+.grille-plus { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.carte-plus {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+  background: var(--carte); border-radius: var(--rayon); box-shadow: var(--ombre); padding: 16px 14px;
+}
+.carte-plus .emoji { font-size: 1.8rem; margin-bottom: 6px; }
+.carte-plus .titre { font-weight: 700; }
+.carte-plus .sous { font-size: 0.8rem; color: var(--doux); }
+.ligne-lien { display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: left; color: var(--doux); }
+.ligne-lien .fleche { color: var(--pale); font-size: 1.2rem; }
+
+/* Calendrier : séances de l'emploi du temps */
+.pt.loisir { background: var(--loisir); }
+.pt.activite { background: var(--principal); }
+.item.seance { cursor: pointer; border-left-color: var(--atelier); align-items: center; }
+.item.seance.loisir { border-left-color: var(--loisir); }
+.item.seance.activite { border-left-color: var(--principal); }
+.item.seance.annulee { opacity: 0.6; }
+.item.seance.annulee .item-titre { text-decoration: line-through; }
+.pastille-emoji { flex: none; width: 30px; text-align: center; font-size: 1.25rem; }
+.chip.loisir { background: #fbe7f0; color: var(--loisir); }
+.chip.activite { background: var(--principal-pale); color: var(--principal); }
+.chip.annule { background: #fdecec; color: var(--cours); display: inline-block; }
+.chip.retenu { background: #e6f5ec; color: var(--acquis); }
+
+/* Emploi du temps */
+.jour-emploi { padding: 6px 0; }
+.jour-emploi h3 { font-size: 0.95rem; padding: 10px 16px 6px; }
+.creneau {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  padding: 11px 16px; border-top: 1px solid var(--ligne);
+}
+.creneau .heure { flex: none; width: 104px; font-size: 0.85rem; font-weight: 700; color: var(--atelier); }
+.creneau.loisir .heure { color: var(--loisir); }
+.creneau.activite .heure { color: var(--principal); }
+.creneau .lib { flex: 1; min-width: 0; }
+.jours-choix { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.jours-choix input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.jours-choix span {
+  display: block; text-align: center; padding: 10px 0; border-radius: 10px; background: var(--fond);
+  border: 1.5px solid var(--ligne); font-size: 0.8rem; font-weight: 600; color: var(--doux);
+}
+.jours-choix input:checked + span { background: var(--principal); border-color: var(--principal); color: #fff; }
+
+/* Boîte à idées : mur de cartes sur 2 colonnes */
+.recherche { margin: 12px 0 14px; }
+.mur { columns: 2; column-gap: 10px; }
+.idee {
+  display: block; width: 100%; break-inside: avoid; margin-bottom: 10px; text-align: left;
+  background: var(--carte); border-radius: 14px; box-shadow: var(--ombre); overflow: hidden;
+}
+.idee img { display: block; width: 100%; height: auto; max-height: 260px; object-fit: cover; }
+.idee-sans-photo { height: 90px; display: flex; align-items: center; justify-content: center; font-size: 2rem; background: var(--principal-pale); }
+.idee-texte { padding: 10px 12px 12px; }
+.idee-titre { font-weight: 600; font-size: 0.95rem; }
+.idee-meta { font-size: 0.78rem; color: var(--doux); margin-top: 2px; }
+
+/* Arabe */
+.fiche-vocab { display: block; width: 100%; text-align: left; }
+.fiche-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fiche-titre { font-weight: 700; font-size: 1.05rem; }
+.apercu { font-size: 1.35rem; margin: 6px 0 2px; text-align: right; color: var(--texte); }
+.mots { padding: 4px 14px; }
+.mot { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--ligne); }
+.mot:first-child { border-top: none; }
+.mot-textes { flex: 1; min-width: 0; }
+.mot-ar { font-size: 1.75rem; line-height: 1.7; text-align: right; }
+.mot-fr { color: var(--doux); font-size: 0.92rem; text-align: right; }
+
+/* Coran */
+.onglets-internes { margin-bottom: 14px; }
+.liste-coran { padding: 0; }
+.ligne-coran { display: flex; align-items: center; gap: 4px; padding: 0 12px; border-top: 1px solid var(--ligne); }
+.ligne-coran:first-child { border-top: none; }
+.ligne-coran-corps { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px 4px; }
+.numero {
+  flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--fond);
+  display: flex; align-items: center; justify-content: center; font-size: 0.78rem; font-weight: 700; color: var(--doux);
+}
+.noms { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.noms .nom { font-weight: 600; }
+.noms .ar { font-size: 1.15rem; line-height: 1.5; color: var(--doux); }
+.noms .ar.extrait { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+.niv.vide { color: var(--pale); background: var(--fond); }
+.niv.vide::before { display: none; }
+.choix-niveaux .pas-commence { border: none; background: none; color: var(--doux); font-weight: 600; justify-content: center; padding: 8px; }
+
+/* Sons */
+.liste-sons { padding: 4px 14px; }
+.son { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--ligne); }
+.son:first-child { border-top: none; }
+.son-corps { flex: 1; min-width: 0; cursor: pointer; }
+.son-titre { font-weight: 600; unicode-bidi: plaintext; }
+.son-meta { font-size: 0.8rem; color: var(--doux); }
+
+/* Enregistreur */
+.enregistreur { text-align: center; background: var(--carte); border-radius: var(--rayon); box-shadow: var(--ombre); padding: 18px 14px; margin-bottom: 16px; }
+.enregistreur .chrono { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; margin-bottom: 10px; }
+.btn-micro {
+  width: 84px; height: 84px; border-radius: 50%; font-size: 2rem;
+  background: var(--principal-pale); box-shadow: 0 0 0 6px #fff, 0 0 0 7px var(--ligne);
+}
+.btn-micro.actif { background: var(--cours); color: #fff; animation: pulse 1.2s infinite; }
+.enregistreur .aide { margin-top: 12px; }
+.enregistreur audio { width: 100%; margin-top: 12px; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px #fff, 0 0 0 12px rgba(224, 93, 93, 0.35); } }
+
+.entete .retour[hidden] { display: none; }
