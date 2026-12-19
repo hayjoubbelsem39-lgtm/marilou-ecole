@@ -65,7 +65,7 @@ accès à rien.
 - Les photos sont réduites (1600 px maximum) avant l'envoi : 1 Go gratuit permet d'en
   stocker plusieurs milliers.
 - Quand on revient dans l'appli, elle récupère automatiquement ce que l'autre a noté.
-  Menu ⋯ → *Actualiser* pour forcer la mise à jour.
+  Onglet **Plus** → *Actualiser* pour forcer la mise à jour.
 
 ## Fichiers
 | Fichier | Rôle |
