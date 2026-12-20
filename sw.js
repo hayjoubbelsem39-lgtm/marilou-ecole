@@ -5,7 +5,7 @@
 // Seuls les fichiers de l'appli sont concernés : les données (Supabase)
 // passent toujours directement par internet.
 
-const CACHE = "marilou-v4";
+const CACHE = "marilou-v5";
 const FICHIERS = [
   "./", "index.html", "styles.css", "config.js", "lib/supabase.js",
   "donnees.js", "donnees-vocab.js", "app.js", "parties.js", "vocabulaire.js",
@@ -31,7 +31,9 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    // "no-cache" : on redemande toujours au serveur s'il y a du nouveau
+    // (sinon le téléphone peut garder l'ancienne version une dizaine de minutes)
+    fetch(e.request, { cache: "no-cache" })
       .then((rep) => {
         if (rep.ok) {
           const copie = rep.clone();
