@@ -22,8 +22,19 @@ const ORDRE_NIVEAUX = ["en_cours", "a_confirmer", "acquis"];
 // Domaines proposés (on peut en créer d'autres librement)
 const DOMAINES = [
   "Lettres arabes", "Lettres françaises", "Vocabulaire arabe", "Langage",
-  "Nombres", "Écriture", "Motricité", "Autonomie", "Découverte du monde", "Arts",
+  "Nombres", "Formes et grandeurs", "Écriture", "Motricité", "Autonomie", "Découverte du monde", "Arts",
+  "Vivre ensemble", "Éducation islamique",
 ];
+
+// D'où vient une compétence (programmes de fin de moyenne section)
+const SOURCES = { fr: "Programme français", ma: "Préscolaire marocain", "fr+ma": "Programmes français et marocain" };
+
+// Pastille de niveau d'une compétence (vide = pas encore évaluée)
+function pastilleNiveau(niveau) {
+  return niveau && NIVEAUX[niveau]
+    ? `<span class="niv ${niveau}">${NIVEAUX[niveau].label}</span>`
+    : `<span class="niv vide">À évaluer</span>`;
+}
 
 const COULEURS_THEME = ["#f4a259", "#7fb7be", "#b693e6", "#8cc084", "#f28f8f", "#e9c46a"];
 
@@ -518,12 +529,14 @@ VUES.journal = () => vueJournal();
 //  VUE COMPÉTENCES
 // ---------------------------------------------------------------------
 function vueCompetences() {
-  const compte = { en_cours: 0, a_confirmer: 0, acquis: 0 };
-  S.competences.forEach((c) => { compte[c.niveau]++; });
+  const compte = { a_evaluer: 0, en_cours: 0, a_confirmer: 0, acquis: 0 };
+  S.competences.forEach((c) => { compte[c.niveau || "a_evaluer"]++; });
+  const blocs = ORDRE_NIVEAUX.map((n) => [n, NIVEAUX[n].label, NIVEAUX[n].couleur]);
+  if (compte.a_evaluer) blocs.unshift(["a_evaluer", "À évaluer", "var(--pale)"]);
 
-  const resume = `<div class="resume">${ORDRE_NIVEAUX.map((n) => `
-    <button type="button" class="bloc ${S.filtre === n ? "actif" : ""}" style="--c:${NIVEAUX[n].couleur}" data-action="filtre" data-niveau="${n}">
-      <div class="nb">${compte[n]}</div><div class="lib">${NIVEAUX[n].label}</div>
+  const resume = `<div class="resume">${blocs.map(([n, label, couleur]) => `
+    <button type="button" class="bloc ${S.filtre === n ? "actif" : ""}" style="--c:${couleur}" data-action="filtre" data-niveau="${n}">
+      <div class="nb">${compte[n]}</div><div class="lib">${label}</div>
     </button>`).join("")}</div>`;
 
   // Derniers progrès
@@ -533,11 +546,11 @@ function vueCompetences() {
     .slice(0, 3)
     .map((h) => {
       const c = S.competences.find((x) => x.id === h.competence_id);
-      return c ? `<div class="progres"><span class="lib">${esc(c.intitule)}<div class="quand">${dateCourte(h.date)}${h.auteur ? " · " + esc(h.auteur) : ""}</div></span><span class="niv ${h.niveau}">${NIVEAUX[h.niveau].label}</span></div>` : "";
+      return c ? `<div class="progres"><span class="lib">${esc(c.intitule)}<div class="quand">${dateCourte(h.date)}${h.auteur ? " · " + esc(h.auteur) : ""}</div></span>${pastilleNiveau(h.niveau)}</div>` : "";
     }).join("");
 
   // Compétences regroupées par domaine
-  const visibles = S.competences.filter((c) => S.filtre === "tous" || c.niveau === S.filtre);
+  const visibles = S.competences.filter((c) => S.filtre === "tous" || (c.niveau || "a_evaluer") === S.filtre);
   const ordreDomaines = tousLesDomaines();
   const domaines = [...new Set(visibles.map((c) => c.domaine))]
     .sort((a, b) => ordreDomaines.indexOf(a) - ordreDomaines.indexOf(b));
@@ -546,7 +559,7 @@ function vueCompetences() {
       .filter((c) => c.domaine === d)
       .sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")) || a.intitule.localeCompare(b.intitule))
       .map((c) => `<button type="button" class="comp" data-action="competence" data-id="${c.id}">
-        <span class="lib">${esc(c.intitule)}</span><span class="niv ${c.niveau}">${NIVEAUX[c.niveau].label}</span></button>`)
+        <span class="lib">${esc(c.intitule)}</span>${pastilleNiveau(c.niveau)}</button>`)
       .join("");
     return `<section class="carte domaine" style="padding:0"><h3>${esc(d)}</h3>${lignes}</section>`;
   }).join("");
@@ -995,12 +1008,12 @@ function ficheCompetence(id) {
   const histo = S.historique
     .filter((h) => h.competence_id === id)
     .sort((a, b) => b.date.localeCompare(a.date) || String(b.created_at || "").localeCompare(String(a.created_at || "")))
-    .map((h) => `<li><span class="niv ${h.niveau}">${NIVEAUX[h.niveau].label}</span>
+    .map((h) => `<li>${pastilleNiveau(h.niveau)}
       <span class="quand">&nbsp; ${dateCourte(h.date)}${h.auteur ? " · " + esc(h.auteur) : ""}</span>
       ${h.note ? `<div class="note">${esc(h.note)}</div>` : ""}</li>`).join("");
 
   const html = `
-    <p style="color:var(--doux);margin:-4px 0 14px">${esc(c.domaine)}</p>
+    <p style="color:var(--doux);margin:-4px 0 14px">${esc(c.domaine)}${SOURCES[c.source] ? ` · <span class="aide">${SOURCES[c.source]}</span>` : ""}</p>
     <form data-role="niveau">
       <div class="choix-niveaux">
         ${ORDRE_NIVEAUX.map((n) => `<button type="button" data-role="choix" data-niveau="${n}" style="--c:${NIVEAUX[n].couleur}" class="${n === c.niveau ? "actif" : ""}">
@@ -1032,6 +1045,7 @@ function ficheCompetence(id) {
       ev.preventDefault();
       const note = formNiv.note.value.trim();
       if (choisi === c.niveau && !note) { fermerFeuille(); return; }
+      if (!choisi) { toast("Choisis d'abord un niveau."); return; }
       pendant($('button[type="submit"]', formNiv), "Enregistrement…", async () => {
         await db.ajouter("competences_historique", [{ id: nouvelId(), competence_id: id, niveau: choisi, date: aujourdhui(), note, auteur: S.prenom }]);
         if (choisi !== c.niveau) await db.modifier("competences", id, { niveau: choisi, updated_at: new Date().toISOString() });
@@ -1138,6 +1152,10 @@ async function entrer(utilisateur) {
     if (MODE_DEMO && !S.vocabThemes.length && !localStorage.getItem("marilou-demo-v3")) {
       await remplirDemoV3();   // dans vocabulaire.js
       await recharger("vocabThemes", "mots");
+    }
+    if (MODE_DEMO && !localStorage.getItem("marilou-demo-v4")) {
+      await remplirDemoV4();   // dans parties.js
+      await recharger();
     }
   } catch (e) {
     console.error(e);

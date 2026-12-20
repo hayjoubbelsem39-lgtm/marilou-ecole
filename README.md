@@ -36,7 +36,8 @@ Tant que Supabase n'est pas relié (fichier `config.js` vide), l'appli fonctionn
 2. Copier-coller **tout** le contenu du fichier [`supabase/schema.sql`](supabase/schema.sql).
 3. Cliquer sur **Run**. Le message *Success* doit apparaître.
 4. Recommencer avec le fichier [`supabase/v2.sql`](supabase/v2.sql) (nouvelle page *New query*),
-   puis avec [`supabase/v3.sql`](supabase/v3.sql) (vocabulaire en images).
+   puis avec [`supabase/v3.sql`](supabase/v3.sql) (vocabulaire en images)
+   et [`supabase/v4.sql`](supabase/v4.sql) (idées, compétences de fin de MS, histoires et comptines).
 
 ### 3. Créer vos deux comptes et fermer les inscriptions
 1. Menu de gauche → **Authentication** → **Users** → *Add user* → *Create new user* :
@@ -80,9 +81,11 @@ accès à rien.
 | `vocabulaire.js` | vocabulaire arabe en images, révision |
 | `donnees.js` | données de départ : sourates, duaa, semaine type |
 | `donnees-vocab.js` | vocabulaire de départ : 11 thèmes de 20 mots |
+| `donnees-contenu.js` | idées d'activités, compétences de fin de moyenne section, histoires et comptines |
 | `supabase/schema.sql` | création de la base de données et bilan de départ |
 | `supabase/v2.sql` | tables de la version 2 (fabriqué par `node outils/generer-v2.js`) |
 | `supabase/v3.sql` | vocabulaire en images (fabriqué par `node outils/generer-v3.js`) |
+| `supabase/v4.sql` | contenu de départ (fabriqué par `node outils/generer-v4.js`) |
 | `polices/` | police arabe Amiri (licence SIL OFL) |
 | `sw.js`, `manifest.json`, `icones/` | installation sur l'écran d'accueil |
 | `lib/supabase.js` | bibliothèque Supabase (version 2.120.1) |

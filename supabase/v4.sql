@@ -1,0 +1,303 @@
+-- =====================================================================
+--  MARILOU ÉCOLE : version 4
+--  Idées d'activités, compétences de fin de moyenne section,
+--  histoires et comptines à lire.
+-- =====================================================================
+--  À copier-coller en entier dans Supabase :
+--  menu "SQL Editor" > "+" (nouvelle page) > coller > bouton "Run".
+--  À exécuter UNE SEULE FOIS, après supabase/v3.sql.
+--  (Fichier fabriqué par outils/generer-v4.js : ne pas modifier à la main.)
+-- =====================================================================
+
+-- Une compétence peut être « à évaluer » (niveau vide)
+alter table public.competences alter column niveau drop not null;
+alter table public.competences alter column niveau drop default;
+-- D'où vient la compétence : 'fr' programme français, 'ma' préscolaire marocain
+alter table public.competences add column source text not null default '';
+
+-- Les histoires et comptines peuvent avoir un texte à lire
+alter table public.audios add column texte text not null default '';
+
+
+-- Boîte à idées
+insert into public.idees (domaine, titre, description) values
+  ('Autonomie', 'Transvaser des graines à la cuillère', 'Matériel : 2 bols, une cuillère, des lentilles ou des pois chiches.
+Montrer lentement, de gauche à droite, sans parler. Puis la laisser faire. On peut passer ensuite à la pince à sucre, puis au versement avec un petit pichet (graines, puis eau).'),
+  ('Autonomie', 'Verser de l''eau d''un pichet à un verre', 'Matériel : un petit pichet, un verre, une éponge, un plateau.
+Un trait de feutre sur le verre indique où s''arrêter. Si ça coule, elle essuie avec l''éponge : ça fait partie de l''activité.'),
+  ('Autonomie', 'Laver la table ou les légumes', 'Une bassine, une éponge, une brosse. Elle lave la table de la cuisine, ou les carottes et pommes de terre du repas. Très calmant, et elle participe à la vie de la maison.'),
+  ('Autonomie', 'Boutonner, fermer, nouer', 'Prendre de vrais vêtements (gilet à gros boutons, veste à fermeture éclair) posés à plat sur la table. Commencer par les gros boutons, puis les pressions, la fermeture éclair, et plus tard les lacets.'),
+  ('Autonomie', 'Plier des serviettes et des chaussettes', 'Avec le linge propre : plier les serviettes en deux puis en quatre, trouver les paires de chaussettes (tri + vocabulaire des couleurs, en français et en arabe).'),
+  ('Autonomie', 'Préparer son goûter', 'Tartiner du pain avec un couteau à beurre, éplucher une banane, couper une banane ou un concombre avec un couteau adapté aux enfants. Dire bismillah avant de manger.'),
+  ('Découverte du monde', 'Bac sensoriel du thème', 'Une grande boîte avec du riz, de la semoule ou des pâtes, et des objets du thème cachés dedans (petits animaux, lettres en bois…). Elle les cherche et les nomme en français et en arabe.'),
+  ('Découverte du monde', 'Le sac à mystère', 'Mettre 5 objets du quotidien dans un sac en tissu (cuillère, balle, clé, pince à linge, bouchon). Elle touche sans regarder et devine. Plus tard : « trouve-moi la clé ».'),
+  ('Découverte du monde', 'Les boîtes à sons', 'Remplir des paires de petites boîtes opaques (riz, sel, pois chiches, trombones…). Elle secoue et retrouve les boîtes qui font le même bruit.'),
+  ('Découverte du monde', 'Loto des odeurs', 'Des petits pots avec cannelle, menthe, citron, café, fleur d''oranger. Elle sent, devine, puis associe chaque odeur à sa photo ou à l''aliment.'),
+  ('Découverte du monde', 'Faire pousser une graine', 'Une lentille ou un haricot sur du coton mouillé, dans un pot transparent. On l''observe chaque jour et on prend une photo pour le journal. Vocabulaire : graine, racine, tige, feuille (بِذْرَة، جِذْر، سَاق، وَرَقَة).'),
+  ('Découverte du monde', 'Flotte ou coule ?', 'Une bassine d''eau et des objets variés (bouchon, caillou, cuillère, feuille, pomme). Avant chaque essai, elle dit ce qu''elle pense, puis on vérifie. On trie en deux groupes.'),
+  ('Découverte du monde', 'La météo du jour', 'Chaque matin, regarder par la fenêtre et choisir l''image du temps qu''il fait (soleil, nuages, pluie, vent). En profiter pour dire le jour de la semaine en français et en arabe.'),
+  ('Langage', 'Le panier des objets et des sons', 'Un panier avec des objets qui commencent par le même son (s : savon, serviette, seau). Plus tard, mélanger deux sons et trier. Se fait aussi en arabe.'),
+  ('Langage', 'Frapper les syllabes', 'Dire son prénom en frappant dans les mains : Ma-ri-lou (3). Puis les prénoms de la famille, les animaux, les objets de la maison. On peut sauter à chaque syllabe.'),
+  ('Langage', 'Raconter avec des images', 'Prendre 3 ou 4 photos d''une activité faite ensemble (faire un gâteau). Les mélanger : elle les remet dans l''ordre et raconte « d''abord… ensuite… à la fin… ».'),
+  ('Langage', 'Jeu de Kim', 'Poser 5 objets sur un plateau, les nommer, cacher avec un torchon et en retirer un. « Qu''est-ce qui a disparu ? ». Très bon pour le vocabulaire arabe aussi.'),
+  ('Lettres françaises', 'Lettres rugueuses dans le sable', 'Elle suit avec le doigt une lettre rugueuse (ou une lettre dessinée en gros) en disant son son, puis la trace dans un plateau de sable ou de semoule.'),
+  ('Lettres arabes', 'Pêche aux lettres arabes', 'Des lettres arabes écrites sur des poissons en carton avec un trombone, une canne avec un aimant. Elle pêche une lettre et dit son son, ou trouve un mot du vocabulaire qui commence par ce son.'),
+  ('Nombres', 'Les boîtes à compter', 'Des boîtes à œufs ou des pots numérotés de 1 à 10. Elle met le bon nombre de pâtes, de pinces à linge ou de jetons dans chaque case.'),
+  ('Nombres', 'Les pinces à linge numérotées', 'Un carton avec un chiffre et des points. Elle accroche autant de pinces que le chiffre indiqué. Excellent aussi pour la force des doigts (préparation à l''écriture).'),
+  ('Nombres', 'Jeux de dés et de dominos', 'Jeux de l''oie simples, petits chevaux, dominos à points : reconnaître la quantité sans compter (constellations du dé), avancer case par case en comptant.'),
+  ('Nombres', 'Faire les courses (marchande)', 'Une petite marchande avec des fruits en plastique ou des vrais. « Donne-moi 3 pommes et 2 bananes. » Inverser les rôles. Compter aussi en arabe.'),
+  ('Nombres', 'Ranger du plus petit au plus grand', 'Des boîtes gigognes, des bâtons de longueurs différentes ou des feuilles d''arbre ramassées dehors : les ranger du plus petit au plus grand, puis l''inverse.'),
+  ('Nombres', 'Suites de couleurs (algorithmes)', 'Avec des perles ou des Lego : rouge, bleu, rouge, bleu… elle continue la suite. Ensuite des suites de 3 couleurs, puis elle invente les siennes.'),
+  ('Nombres', 'Chasse aux formes dans la maison', 'Chercher dans la maison des choses rondes, carrées, triangulaires, rectangulaires. Prendre une photo de chacune pour faire un petit livre des formes.'),
+  ('Motricité', 'Enfiler des perles ou des pâtes', 'Sur un lacet ou un cure-pipe : grosses perles d''abord, puis plus petites. Peut devenir un collier pour quelqu''un de la famille, ou une suite de couleurs.'),
+  ('Motricité', 'Découper des bandes de papier', 'Bandes de papier étroites avec des traits : un coup de ciseaux = un morceau. Puis des lignes droites plus longues, des zigzags, et enfin des courbes.'),
+  ('Écriture', 'Graphisme dans la semoule ou la mousse', 'Tracer avec le doigt des lignes, des ronds, des ponts, des vagues dans un plateau de semoule ou de mousse à raser. Puis au tableau ou sur une grande feuille.'),
+  ('Motricité', 'Pâte à modeler maison', 'Recette : 2 verres de farine, 1 verre de sel, 1 verre d''eau, 2 cuillères d''huile, colorant. Faire des boudins, des boules, des lettres, des chiffres, les animaux du thème.'),
+  ('Motricité', 'Parcours de motricité', 'Coussins à enjamber, chaise à passer dessous, ligne de scotch au sol pour marcher en équilibre, sauts à pieds joints dans des cerceaux. Dire les mots de position : sur, sous, devant, derrière.'),
+  ('Arts', 'Peinture avec des légumes', 'Couper une pomme de terre, un poivron, une carotte : tremper dans la peinture et tamponner. Observer les formes que ça fait.'),
+  ('Arts', 'Collage de la nature', 'Après une promenade : feuilles, petites fleurs, brindilles collées sur un carton pour faire un tableau, un animal ou un visage.'),
+  ('Arts', 'Danse et musique', 'Mettre une musique et danser comme un animal du thème (lent comme la tortue, léger comme le papillon). Faire des statues quand la musique s''arrête. Bien avec le ballet !'),
+  ('Vivre ensemble', 'La météo des émotions', 'Des visages dessinés : content, triste, en colère, a peur. Le soir, elle montre comment elle se sent et raconte pourquoi. Apprendre les mots en français et en arabe.'),
+  ('Éducation islamique', 'Les petites duaa en images', 'Faire des cartes illustrées (manger, dormir, se réveiller, sortir de la maison) avec la duaa correspondante. Elle les accroche aux bons endroits de la maison.'),
+  ('Éducation islamique', 'Le bocal des bonnes actions', 'Chaque fois qu''elle aide, partage ou dit merci, elle met une perle ou un pompon dans un bocal. Quand il est plein, petite récompense ensemble (pique-nique, sortie).');
+
+-- Compétences de fin de moyenne section (à évaluer)
+insert into public.competences (domaine, intitule, niveau, source) values
+  ('Langage', 'Se faire comprendre par un adulte qu''elle ne connaît pas', null, 'fr'),
+  ('Langage', 'Faire des phrases complètes (qui, fait quoi, où)', null, 'fr'),
+  ('Langage', 'Raconter ce qu''elle a fait, dans l''ordre', null, 'fr+ma'),
+  ('Langage', 'Comprendre une histoire lue et répondre à des questions dessus', null, 'fr+ma'),
+  ('Langage', 'Raconter une histoire connue avec ses mots', null, 'fr'),
+  ('Langage', 'Poser des questions, dire quand elle ne comprend pas', null, 'fr'),
+  ('Langage', 'Dire une dizaine de comptines par cœur', null, 'fr+ma'),
+  ('Langage', 'Utiliser les mots de position (sur, sous, devant, derrière, à côté)', null, 'fr'),
+  ('Langage', 'Frapper les syllabes d''un mot', null, 'fr'),
+  ('Langage', 'Trouver des mots qui riment', null, 'fr'),
+  ('Lettres françaises', 'Réciter la comptine de l''alphabet', null, 'fr'),
+  ('Lettres françaises', 'Savoir à quoi sert l''écrit (livre, liste, lettre, affiche)', null, 'fr'),
+  ('Lettres françaises', 'Reconnaître les prénoms de la famille', null, 'fr'),
+  ('Écriture', 'Tenir correctement son crayon', null, 'fr+ma'),
+  ('Écriture', 'Copier un mot en capitales en suivant un modèle', null, 'fr'),
+  ('Écriture', 'Tracer traits, ronds, ponts, vagues et spirales', null, 'fr+ma'),
+  ('Écriture', 'Dessiner un bonhomme avec tête, corps, bras et jambes', null, 'fr'),
+  ('Vocabulaire arabe', 'Comprendre et suivre une consigne simple en arabe', null, 'ma'),
+  ('Vocabulaire arabe', 'Se présenter en arabe (اِسْمِي…، عُمْرِي…)', null, 'ma'),
+  ('Vocabulaire arabe', 'Saluer et remercier en arabe', null, 'ma'),
+  ('Vocabulaire arabe', 'Nommer les couleurs, les parties du corps et la famille en arabe', null, 'ma'),
+  ('Vocabulaire arabe', 'Dire une comptine (أُنْشُودَة) en arabe', null, 'ma'),
+  ('Lettres arabes', 'Lire une syllabe avec fatha, kasra, damma (بَ بِ بُ)', null, 'ma'),
+  ('Lettres arabes', 'Reconnaître son prénom écrit en arabe', null, 'ma'),
+  ('Lettres arabes', 'Écrire quelques lettres arabes en suivant un modèle', null, 'ma'),
+  ('Nombres', 'Donner une quantité demandée (jusqu''à 5, puis 10)', null, 'fr+ma'),
+  ('Nombres', 'Reconnaître les points du dé sans compter', null, 'fr'),
+  ('Nombres', 'Reconnaître les chiffres écrits de 1 à 10', null, 'fr+ma'),
+  ('Nombres', 'Comparer deux collections (plus, moins, autant)', null, 'fr+ma'),
+  ('Nombres', 'Savoir que le nombre suivant, c''est « un de plus »', null, 'fr'),
+  ('Nombres', 'Décomposer les nombres jusqu''à 5 (3, c''est 2 et 1)', null, 'fr'),
+  ('Nombres', 'Ajouter ou enlever des objets dans un petit problème', null, 'fr+ma'),
+  ('Nombres', 'Compter jusqu''à 10 en arabe', null, 'ma'),
+  ('Formes et grandeurs', 'Nommer le rond, le carré, le triangle et le rectangle', null, 'fr+ma'),
+  ('Formes et grandeurs', 'Trier des objets par couleur, forme ou taille', null, 'fr+ma'),
+  ('Formes et grandeurs', 'Ranger 4 ou 5 objets du plus petit au plus grand', null, 'fr'),
+  ('Formes et grandeurs', 'Continuer une suite de couleurs (rouge, bleu, rouge…)', null, 'fr'),
+  ('Formes et grandeurs', 'Faire un puzzle de 12 à 20 pièces', null, 'fr'),
+  ('Motricité', 'Courir, sauter à pieds joints, sauter sur un pied', null, 'fr+ma'),
+  ('Motricité', 'Lancer et attraper un ballon', null, 'fr+ma'),
+  ('Motricité', 'Garder l''équilibre en marchant sur une ligne', null, 'fr'),
+  ('Motricité', 'Monter et descendre l''escalier en alternant les pieds', null, 'fr'),
+  ('Motricité', 'Découper avec des ciseaux en suivant un trait', null, 'fr+ma'),
+  ('Motricité', 'Enfiler des perles, visser, verser sans renverser', null, 'fr+ma'),
+  ('Arts', 'Chanter une chanson en entier', null, 'fr+ma'),
+  ('Arts', 'Taper un rythme simple dans les mains', null, 'fr'),
+  ('Arts', 'Dessiner et peindre avec différents outils', null, 'fr+ma'),
+  ('Arts', 'Expliquer ce qu''elle a dessiné ou fabriqué', null, 'fr'),
+  ('Arts', 'Danser et mimer sur une musique', null, 'fr'),
+  ('Découverte du monde', 'Situer les moments de la journée (matin, midi, après-midi, soir)', null, 'fr+ma'),
+  ('Découverte du monde', 'Connaître les jours de la semaine dans l''ordre', null, 'fr+ma'),
+  ('Découverte du monde', 'Reconnaître les saisons et le temps qu''il fait', null, 'fr+ma'),
+  ('Découverte du monde', 'Nommer les parties du corps', null, 'fr+ma'),
+  ('Découverte du monde', 'Connaître les 5 sens', null, 'fr+ma'),
+  ('Découverte du monde', 'Savoir ce dont une plante a besoin pour pousser', null, 'fr'),
+  ('Découverte du monde', 'Reconnaître le drapeau du Maroc et connaître le nom de sa ville', null, 'ma'),
+  ('Autonomie', 'S''habiller et se déshabiller seule', null, 'fr+ma'),
+  ('Autonomie', 'Se laver les mains seule', null, 'fr+ma'),
+  ('Autonomie', 'Ranger ses affaires après une activité', null, 'fr+ma'),
+  ('Autonomie', 'Manger seule proprement avec ses couverts', null, 'ma'),
+  ('Vivre ensemble', 'Attendre son tour', null, 'fr+ma'),
+  ('Vivre ensemble', 'Partager et jouer avec d''autres enfants', null, 'fr+ma'),
+  ('Vivre ensemble', 'Dire ce qu''elle ressent avec des mots', null, 'fr'),
+  ('Vivre ensemble', 'Dire bonjour, merci, s''il te plaît', null, 'fr+ma'),
+  ('Vivre ensemble', 'Respecter une consigne donnée à tout le groupe', null, 'fr'),
+  ('Éducation islamique', 'Dire bismillah avant de manger et alhamdulillah après', null, 'ma'),
+  ('Éducation islamique', 'Saluer avec « as-salamu alaykum »', null, 'ma'),
+  ('Éducation islamique', 'Imiter les gestes des ablutions et de la prière', null, 'ma'),
+  ('Éducation islamique', 'Connaître quelques bonnes manières (aider, partager, dire la vérité)', null, 'ma');
+
+-- Histoires et comptines à lire
+insert into public.audios (categorie, titre, texte) values
+  ('comptine', 'Frère Jacques', 'Frère Jacques, frère Jacques,
+Dormez-vous ? Dormez-vous ?
+Sonnez les matines, sonnez les matines,
+Ding, dang, dong ! Ding, dang, dong !'),
+  ('comptine', 'Une souris verte', 'Une souris verte
+Qui courait dans l''herbe,
+Je l''attrape par la queue,
+Je la montre à ces messieurs.
+Ces messieurs me disent :
+Trempez-la dans l''huile,
+Trempez-la dans l''eau,
+Ça fera un escargot tout chaud.'),
+  ('comptine', 'Ainsi font, font, font', 'Ainsi font, font, font
+Les petites marionnettes,
+Ainsi font, font, font,
+Trois p''tits tours et puis s''en vont.'),
+  ('comptine', 'Petit escargot', 'Petit escargot
+Porte sur son dos
+Sa maisonnette.
+Aussitôt qu''il pleut,
+Il est tout heureux,
+Il sort sa tête.'),
+  ('comptine', 'Un, deux, trois, nous irons au bois', 'Un, deux, trois,
+Nous irons au bois,
+Quatre, cinq, six,
+Cueillir des cerises,
+Sept, huit, neuf,
+Dans mon panier neuf,
+Dix, onze, douze,
+Elles seront toutes rouges.'),
+  ('comptine', 'Pomme de reinette', 'Pomme de reinette et pomme d''api,
+Petit tapis rouge.
+Pomme de reinette et pomme d''api,
+Petit tapis gris.'),
+  ('comptine', 'Au clair de la lune', 'Au clair de la lune,
+Mon ami Pierrot,
+Prête-moi ta plume
+Pour écrire un mot.
+Ma chandelle est morte,
+Je n''ai plus de feu.
+Ouvre-moi ta porte,
+Pour l''amour de Dieu.'),
+  ('comptine', 'Bateau sur l''eau', 'Bateau sur l''eau,
+La rivière, la rivière,
+Bateau sur l''eau,
+La rivière au bord de l''eau.
+Le bateau a chaviré,
+Et les enfants sont tombés… dans l''eau !'),
+  ('comptine', 'أَصَابِعِي : mes doigts (pour compter)', 'وَاحِد، اِثْنَان، ثَلَاثَة،
+أَصَابِعِي تَلْعَبُ بِفَرَح.
+أَرْبَعَة، خَمْسَة،
+يَدِي تَقُولُ : مَرْحَبًا !
+سِتَّة، سَبْعَة، ثَمَانِيَة،
+تِسْعَة، عَشَرَة،
+عِنْدِي عَشَرَةُ أَصَابِع !
+
+— Un, deux, trois, mes doigts jouent avec joie. Quatre, cinq, ma main dit bonjour ! Six, sept, huit, neuf, dix : j''ai dix doigts !'),
+  ('comptine', 'أَلْوَانِي : mes couleurs', 'أَحْمَرُ مِثْلُ التُّفَّاحَة،
+أَصْفَرُ مِثْلُ الشَّمْس،
+أَخْضَرُ مِثْلُ الشَّجَرَة،
+أَزْرَقُ مِثْلُ الْبَحْر،
+مَا أَجْمَلَ الْأَلْوَان !
+
+— Rouge comme la pomme, jaune comme le soleil, vert comme l''arbre, bleu comme la mer. Que les couleurs sont belles !'),
+  ('comptine', 'يَدَايَ : mes mains', 'يَدَايَ تُصَفِّقَان، تَصْفِيق تَصْفِيق،
+قَدَمَايَ تَمْشِيَان، خُطْوَة خُطْوَة،
+عَيْنَايَ تَنْظُرَان، هُنَا وَهُنَاك،
+وَأُذُنَايَ تَسْمَعَان، أُمِّي تُنَادِي !
+
+— Mes mains applaudissent, clap clap. Mes pieds marchent, pas à pas. Mes yeux regardent, ici et là. Et mes oreilles entendent : maman m''appelle !'),
+  ('comptine', 'أَيَّامُ الْأُسْبُوع : les jours de la semaine', 'الْأَحَد، الِاثْنَيْن، الثُّلَاثَاء،
+الْأَرْبِعَاء، الْخَمِيس،
+الْجُمُعَة، السَّبْت،
+سَبْعَةُ أَيَّامٍ فِي الْأُسْبُوع !
+
+— Dimanche, lundi, mardi, mercredi, jeudi, vendredi, samedi : sept jours dans la semaine !'),
+  ('comptine', 'قِطَّتِي الصَّغِيرَة : mon petit chat', 'لِي قِطَّةٌ صَغِيرَة،
+تَقُولُ : مِيَاو مِيَاو،
+تَشْرَبُ الْحَلِيب،
+وَتَنَامُ فِي السَّرِير.
+
+— J''ai une petite chatte, elle dit miaou miaou, elle boit du lait et dort dans le lit.'),
+  ('histoire', 'La petite graine', 'Il était une fois une toute petite graine, cachée sous la terre. Il faisait noir et elle avait un peu froid.
+
+Un jour, la pluie est arrivée : plic, ploc, plic, ploc. La petite graine a bu, bu, bu. Elle s''est sentie toute gonflée.
+
+Puis le soleil est venu. Il a réchauffé la terre, tout doucement. La petite graine a fait sortir une racine, vers le bas, pour boire encore. Puis une petite tige, vers le haut, pour voir le soleil.
+
+Chaque jour, la tige grandissait un peu. Une feuille est apparue, puis deux, puis trois.
+
+Et un matin, une belle fleur rouge s''est ouverte. Une abeille est venue lui dire bonjour.
+
+La fleur a souri : « Merci la pluie, merci le soleil, merci la terre ! »
+
+Et toi, sais-tu ce qu''il faut à une graine pour pousser ?'),
+  ('histoire', 'Le chat qui ne voulait pas ranger', 'Minou le petit chat avait beaucoup de jouets : une balle, une pelote de laine, une petite souris en tissu et un tambour.
+
+Tous les jours, il jouait, jouait, jouait… et ne rangeait jamais rien.
+
+Un soir, Minou voulut dormir dans son panier. Mais aïe ! Il s''assit sur le tambour : boum ! Il se coucha sur la balle : elle roula. Il posa la tête sur la pelote : elle le chatouilla.
+
+« Je ne peux pas dormir ! » miaula Minou.
+
+Sa maman arriva : « Et si on rangeait ensemble ? La balle dans le panier, la pelote dans la boîte, la souris sur l''étagère… »
+
+Minou rangea tout, une chose après l''autre. Comme c''était facile, à deux !
+
+Puis il se coucha dans son panier tout propre, dit sa petite duaa, et s''endormit en ronronnant.
+
+Bonne nuit, Minou.'),
+  ('histoire', 'Les couleurs de Lila', 'Lila la petite chenille aimait manger.
+
+Le lundi, elle mangea une fraise rouge. Le mardi, une banane jaune. Le mercredi, une feuille verte. Le jeudi, des myrtilles bleues. Le vendredi, une orange… orange !
+
+« Je suis pleine ! » dit Lila. Elle se fabriqua une petite maison de soie, s''enferma dedans, et dormit très, très longtemps.
+
+Quand elle se réveilla, elle avait changé : elle avait de grandes ailes avec toutes les couleurs qu''elle avait mangées. Rouge, jaune, vert, bleu et orange !
+
+Lila était devenue un papillon. Elle s''envola dans le ciel en riant.
+
+Et toi, quelle est ta couleur préférée ? Comment on la dit en arabe ?'),
+  ('histoire', 'Le chameau et la petite étoile', 'Dans le grand désert, il y avait un chameau qui s''appelait Jamal. Il marchait, marchait sur le sable chaud.
+
+Un soir, Jamal se perdit. Tout était noir et toutes les dunes se ressemblaient.
+
+« Comment rentrer à la maison ? » se demanda-t-il, un peu inquiet.
+
+Alors, dans le ciel, une petite étoile se mit à briller très fort. « Suis-moi, Jamal ! » dit-elle.
+
+Jamal leva la tête et suivit l''étoile. Il marcha longtemps, longtemps… et vit enfin les palmiers de son oasis et le feu de sa famille.
+
+« Merci, petite étoile ! » dit Jamal.
+
+Depuis ce jour, chaque soir, Jamal regarde le ciel et dit bonsoir à son amie l''étoile. Et il remercie Allah d''avoir mis les étoiles dans le ciel pour guider les voyageurs.
+
+En arabe, le chameau se dit جَمَل (jamal), et l''étoile نَجْمَة (najma).'),
+  ('histoire', 'Le partage de Nour', 'Nour avait un beau panier de dattes. Elle les adorait.
+
+Dans le jardin, elle rencontra son ami Adam, tout triste. « J''ai faim, dit-il, et je n''ai rien pour le goûter. »
+
+Nour regarda ses dattes. Elle en avait beaucoup… mais elle voulait toutes les garder.
+
+Puis elle se souvint de ce que disait sa grand-mère : « Quand on partage, le cœur devient plus grand. »
+
+Alors Nour tendit son panier : « Tiens, Adam, prends-en ! »
+
+Adam sourit de toutes ses dents. Ils s''assirent sous l''olivier et mangèrent ensemble. Ils comptèrent les dattes : une, deux, trois… jusqu''à dix !
+
+Et c''est vrai : Nour sentit son cœur tout chaud, comme s''il avait grandi.
+
+Et toi, qu''est-ce que tu aimes partager ?'),
+  ('histoire', 'La journée de Marilou', 'Le matin, quand le soleil se lève, Marilou ouvre les yeux. Elle dit sa duaa du réveil et s''étire comme un chat.
+
+Elle se lave les mains et le visage, s''habille toute seule et prend son petit déjeuner : du pain, du miel et un verre de lait.
+
+Le lundi et le jeudi, Marilou va à son atelier. Elle apprend de nouveaux mots en arabe et elle joue avec les lettres.
+
+À midi, elle aide à mettre la table : une assiette, une cuillère, une fourchette, un verre.
+
+L''après-midi, elle peint, elle découpe, elle compte les fleurs du jardin.
+
+Le mercredi et le vendredi, Marilou met ses chaussons et va au ballet. Elle danse, elle tourne, elle saute comme un papillon !
+
+Le soir, quand la lune arrive, Marilou prend son bain, met son pyjama, écoute une histoire… et s''endort.
+
+Bonne nuit, Marilou !');

@@ -264,6 +264,7 @@ function formLienAudio(categorie) {
 }
 
 function formModifierAudio(a) {
+  if (estUnTexte(a)) { formTexte(a); return; }
   const html = `<form>
     <label class="champ"><span>Titre</span><input name="titre" required value="${esc(a.titre)}"></label>
     ${a.lien ? `<label class="champ"><span>Lien</span><input name="lien" type="url" required value="${esc(a.lien)}"></label>` : ""}
@@ -307,6 +308,10 @@ async function supprimerAudio(a) {
 }
 
 function nomReference(a) {
+  if (a.ref_type === "texte") {
+    const t = S.audios.find((x) => x.id === a.ref_id);
+    return t ? "Lu : " + t.titre : "";
+  }
   if (a.ref_type === "sourate") {
     const s = S.sourates.find((x) => String(x.id) === a.ref_id);
     return s ? "Sourate " + s.nom : "";
@@ -327,12 +332,16 @@ function htmlAudio(a, options = {}) {
     dateCourte(a.date),
     a.auteur ? "par " + esc(a.auteur) : "",
   ].filter(Boolean).join(" · ");
-  const bouton = a.lien
+  const texte = estUnTexte(a);
+  const bouton = texte
+    ? `<button type="button" class="btn-rond" data-action="lire-texte" data-id="${a.id}" aria-label="Lire">📖</button>`
+    : a.lien
     ? `<a class="btn-rond lien" href="${esc(a.lien)}" target="_blank" rel="noopener" aria-label="Ouvrir le lien">🔗</a>`
     : `<button type="button" class="btn-rond" data-action="jouer-audio" data-id="${a.id}" data-lecture="audio-${a.id}" aria-label="Écouter">▶</button>`;
+  const action = texte ? `data-action="lire-texte" data-id="${a.id}"` : options.sansModif ? "" : `data-action="modifier-audio" data-id="${a.id}"`;
   return `<div class="son">
     ${bouton}
-    <div class="son-corps" ${options.sansModif ? "" : `data-action="modifier-audio" data-id="${a.id}"`}>
+    <div class="son-corps" ${action}>
       <div class="son-titre">${options.sansCategorie ? "" : cat.emoji + " "}${esc(a.titre || cat.label)}</div>
       <div class="son-meta">${meta}</div>
     </div>
@@ -343,6 +352,113 @@ function audiosLies(refType, refId) {
   return S.audios
     .filter((a) => a.ref_type === refType && a.ref_id === String(refId))
     .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+}
+
+// ---------- Histoires et comptines à lire ----------
+function estUnTexte(a) { return !!(a && a.texte && !a.chemin && !a.lien); }
+
+// Lecture à voix haute : les lignes en arabe avec la voix arabe, le reste en français
+function lireAVoixHaute(texte, auBout) {
+  if (!("speechSynthesis" in window)) { toast("Ce téléphone ne sait pas lire à voix haute."); return; }
+  if (LECTEUR.audio && !LECTEUR.audio.paused) LECTEUR.audio.pause();
+  speechSynthesis.cancel();
+  const voix = speechSynthesis.getVoices();
+  const morceaux = [];
+  String(texte).split(/\n+/).map((l) => l.trim()).filter(Boolean).forEach((ligne) => {
+    const ar = ARABE.test(ligne) && !/^[—-]/.test(ligne);
+    // phrases courtes : certains téléphones coupent les textes trop longs
+    (ligne.match(/[^.!?؟،]+[.!?؟،]*/g) || [ligne]).forEach((p) => { if (p.trim()) morceaux.push({ texte: p.replace(/^[—-]\s*/, "").trim(), ar }); });
+  });
+  morceaux.forEach((m, i) => {
+    const u = new SpeechSynthesisUtterance(m.texte);
+    u.lang = m.ar ? "ar-SA" : "fr-FR";
+    u.rate = m.ar ? 0.8 : 0.9;
+    const v = voix.find((x) => x.lang && x.lang.toLowerCase().startsWith(m.ar ? "ar" : "fr"));
+    if (v) u.voice = v;
+    if (i === morceaux.length - 1 && auBout) u.onend = auBout;
+    speechSynthesis.speak(u);
+  });
+}
+
+function ficheTexte(id) {
+  const a = S.audios.find((x) => x.id === id);
+  if (!a) return;
+  const cat = CATEGORIES_AUDIO[a.categorie] || CATEGORIES_AUDIO.autre;
+  const lectures = audiosLies("texte", a.id);
+  const html = `
+    <div class="aide" style="margin:-6px 0 12px">${cat.emoji} ${cat.label}</div>
+    <div class="deux-boutons">
+      <button type="button" class="btn-principal" data-role="lire">🔊 Lire à voix haute</button>
+      <button type="button" class="btn-secondaire" data-role="stop" hidden>■ Arrêter</button>
+    </div>
+    <section class="carte texte-a-lire ${ARABE.test(a.texte) ? "avec-arabe" : ""}" dir="auto">${esc(a.texte)}</section>
+    <div class="titre-section">Lu par vous</div>
+    ${lectures.length ? `<section class="carte liste-sons">${lectures.map((x) => htmlAudio(x, { sansCategorie: true })).join("")}</section>`
+      : `<p class="aide" style="margin:0 4px 12px">La voix du téléphone dépanne, mais votre voix, c'est mieux : enregistrez-vous en lisant le texte.</p>`}
+    <div class="deux-boutons">
+      <button type="button" class="btn-secondaire" data-role="enregistrer">🎙️ M'enregistrer</button>
+      <button type="button" class="btn-secondaire" data-role="modifier">✏️ Modifier</button>
+    </div>`;
+  ouvrirFeuille(a.titre, html, (f) => {
+    const lire = $('[data-role="lire"]', f), stop = $('[data-role="stop"]', f);
+    const fin = () => { lire.hidden = false; stop.hidden = true; };
+    lire.addEventListener("click", () => { lire.hidden = true; stop.hidden = false; lireAVoixHaute(a.texte, fin); });
+    stop.addEventListener("click", () => { speechSynthesis.cancel(); fin(); });
+    $('[data-role="enregistrer"]', f).addEventListener("click", () => {
+      speechSynthesis.cancel();
+      formEnregistrement({
+        titre: a.titre + (S.prenom ? " (lu par " + S.prenom + ")" : " (lu par nous)"), categorie: a.categorie,
+        ref_type: "texte", ref_id: a.id, champs: false, apres: () => ficheTexte(a.id),
+      });
+    });
+    $('[data-role="modifier"]', f).addEventListener("click", () => { speechSynthesis.cancel(); formTexte(a); });
+    // fermer la feuille arrête la lecture
+    f.querySelector('[data-action="fermer"]').addEventListener("click", () => speechSynthesis.cancel());
+  });
+}
+
+function formTexte(a) {
+  const neuf = !a;
+  const x = a || { titre: "", categorie: "histoire", texte: "", theme_id: null };
+  const html = `<form>
+    <label class="champ"><span>Titre</span><input name="titre" required value="${esc(x.titre)}" placeholder="Ex. : Le lapin et la carotte"></label>
+    <div class="champ"><span>Catégorie</span><div class="segments">
+      ${["histoire", "comptine"].map((k) => `<label><input type="radio" name="categorie" value="${k}" ${x.categorie === k ? "checked" : ""}><span>${CATEGORIES_AUDIO[k].emoji} ${CATEGORIES_AUDIO[k].label}</span></label>`).join("")}
+    </div></div>
+    <label class="champ"><span>Le texte (français ou arabe)</span><textarea name="texte" dir="auto" rows="10" required>${esc(x.texte)}</textarea></label>
+    <label class="champ"><span>Thème (facultatif)</span><select name="theme_id">${optionsThemes(x.theme_id)}</select></label>
+    <button type="submit" class="btn-principal">Enregistrer</button>
+    ${neuf ? "" : `<button type="button" class="btn-danger" data-role="supprimer">Supprimer</button>`}
+  </form>`;
+  ouvrirFeuille(neuf ? "Nouveau texte" : "Modifier le texte", html, (f) => {
+    const form = $("form", f);
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      pendant($('button[type="submit"]', form), "Enregistrement…", async () => {
+        const valeurs = { titre: form.titre.value.trim(), categorie: form.categorie.value, texte: form.texte.value.trim(), theme_id: form.theme_id.value || null };
+        let id = a && a.id;
+        if (neuf) {
+          id = nouvelId();
+          await db.ajouter("audios", [{ id, ...valeurs, chemin: "", lien: "", ref_type: "", ref_id: "", date: aujourdhui(), auteur: S.prenom }]);
+        } else {
+          await db.modifier("audios", a.id, valeurs);
+        }
+        await recharger("audios");
+        afficher();
+        ficheTexte(id);
+      });
+    });
+    const suppr = $('[data-role="supprimer"]', f);
+    if (suppr) suppr.addEventListener("click", () => {
+      if (!confirm("Supprimer « " + a.titre + " » ?")) return;
+      pendant(suppr, "Suppression…", async () => {
+        for (const l of audiosLies("texte", a.id)) await supprimerAudio(l);
+        await supprimerAudio(a);
+        fermerFeuille();
+        afficher();
+      });
+    });
+  });
 }
 
 // ---------- Vue Audio ----------
@@ -357,12 +473,13 @@ VUES.audio = () => {
   return `
     <div class="deux-boutons">
       <button type="button" class="btn-principal" data-action="nouvel-enregistrement">🎙️ Enregistrer</button>
-      <button type="button" class="btn-secondaire" data-action="nouveau-lien" data-categorie="histoire">🔗 Ajouter un lien</button>
+      <button type="button" class="btn-secondaire" data-action="nouveau-lien" data-categorie="histoire">🔗 Un lien</button>
+      <button type="button" class="btn-secondaire" data-action="nouveau-texte">✍️ Un texte</button>
     </div>
     <div class="puces">${puces}</div>
     ${liste.length
       ? `<section class="carte liste-sons">${liste.map((a) => htmlAudio(a)).join("")}</section>`
-      : `<div class="vide"><div class="grand">🎧</div>Aucun son ici pour l'instant.<br>Enregistrez une histoire lue par vous, ou ajoutez le lien d'une histoire en ligne.</div>`}`;
+      : `<div class="vide"><div class="grand">🎧</div>Aucun son ici pour l'instant.<br>Enregistrez une histoire lue par vous, écrivez-en le texte, ou ajoutez le lien d'une histoire en ligne.</div>`}`;
 };
 
 // =====================================================================
@@ -641,7 +758,7 @@ const STATUTS_VOCAB = { vu: "Vu en atelier", retenu: "Bien retenu ✓" };
 
 VUES.arabe = () => {
   const fiches = S.vocabulaire.slice().sort((a, b) => b.date.localeCompare(a.date) || String(b.created_at || "").localeCompare(String(a.created_at || "")));
-  const comptines = S.audios.filter((a) => a.categorie === "comptine")
+  const comptines = S.audios.filter((a) => a.categorie === "comptine" && a.ref_type !== "texte" && (!estUnTexte(a) || ARABE.test(a.texte)))
     .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
   return `
     ${typeof htmlVocabEnImages === "function" ? htmlVocabEnImages() : ""}
@@ -991,7 +1108,7 @@ VUES.plus = () => {
       <button type="button" data-action="actualiser">🔄 Actualiser</button>
       <button type="button" data-action="prenom">👤 Mon prénom${S.prenom ? " : " + esc(S.prenom) : ""}</button>
       ${MODE_DEMO ? "" : `<button type="button" data-action="deconnexion">🚪 Se déconnecter</button>`}
-      <div class="petit">Marilou École · version 3${MODE_DEMO ? " · mode démo" : ""}</div>
+      <div class="petit">Marilou École · version 4${MODE_DEMO ? " · mode démo" : ""}</div>
     </div>`;
 };
 
@@ -1009,6 +1126,17 @@ async function remplirDemoV2() {
   }));
   await db.ajouter("duaa", window.DUAA.map(([titre, texte_ar, traduction, niveau], i) =>
     ({ id: nouvelId(), titre, texte_ar, traduction, niveau, date_niveau: niveau ? auj : null, ordre: i + 1 })));
+}
+
+// Mode démo : contenu de la version 4
+async function remplirDemoV4() {
+  localStorage.setItem("marilou-demo-v4", "1");
+  await db.ajouter("idees", window.IDEES_DEPART.map(([domaine, titre, description]) =>
+    ({ id: nouvelId(), domaine, titre, description, theme_id: null, lien: "", photos: [], auteur: "" })));
+  await db.ajouter("competences", window.COMPETENCES_MS.map(([domaine, intitule, source]) =>
+    ({ id: nouvelId(), domaine, intitule, niveau: null, source })));
+  await db.ajouter("audios", window.TEXTES_DEPART.map(([categorie, titre, texte]) =>
+    ({ id: nouvelId(), categorie, titre, texte, chemin: "", lien: "", ref_type: "", ref_id: "", theme_id: null, date: aujourdhui(), auteur: "" })));
 }
 
 // =====================================================================
@@ -1031,6 +1159,8 @@ Object.assign(ACTIONS, {
   "nouvel-enregistrement": (el) => formEnregistrement({ categorie: el.dataset.categorie || (S.filtreAudio && S.filtreAudio !== "tous" ? S.filtreAudio : "histoire") }),
   "nouveau-lien": (el) => formLienAudio(el.dataset.categorie || "histoire"),
   "modifier-audio": (el) => formModifierAudio(S.audios.find((x) => x.id === el.dataset.id)),
+  "lire-texte": (el) => ficheTexte(el.dataset.id),
+  "nouveau-texte": () => formTexte(null),
 
   // Emploi du temps
   seance: (el) => ficheSeance(el.dataset.id, el.dataset.date),

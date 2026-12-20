@@ -640,3 +640,10 @@ body.avec-lecteur .toast { bottom: calc(140px + var(--bas)); }
 .rev-a-revoir { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
 .rev-a-revoir > span { background: var(--carte); border-radius: 999px; padding: 2px 12px; box-shadow: var(--ombre); }
 .rev-a-revoir .ar { font-size: 1.3rem; }
+
+/* ---------- Textes à lire (version 4) ---------- */
+.texte-a-lire { white-space: pre-line; font-size: 1.08rem; line-height: 1.65; unicode-bidi: plaintext; }
+.texte-a-lire.avec-arabe { font-family: "Amiri", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 1.2rem; line-height: 1.9; }
+
+/* Un élément caché le reste, quel que soit son style */
+[hidden] { display: none !important; }
