@@ -631,17 +631,20 @@ function formCreneau(c) {
 // =====================================================================
 function grilleIdees() {
   const q = (S.rechercheIdees || "").toLowerCase().trim();
+  const filtre = S.filtreIdees || "a_faire";
   const liste = S.idees
+    .filter((i) => filtre === "toutes" || (filtre === "faites") === !!i.fait)
     .filter((i) => !q || [i.titre, i.description, i.domaine, (S.themes.find((t) => t.id === i.theme_id) || {}).titre]
       .some((x) => (x || "").toLowerCase().includes(q)))
     .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
   if (!liste.length) {
-    return `<div class="vide"><div class="grand">💡</div>${q ? "Aucune idée ne correspond." : "Pas encore d'idée.<br>Ajoutez des activités repérées sur Instagram, Pinterest, dans un livre…"}</div>`;
+    return `<div class="vide"><div class="grand">💡</div>${q ? "Aucune idée ne correspond." : filtre === "faites" ? "Aucune idée faite pour l'instant." : "Pas d'idée ici.<br>Ajoutez des activités repérées sur Instagram, Pinterest, dans un livre…"}</div>`;
   }
   return `<div class="mur">${liste.map((i) => {
     const photo = (i.photos || [])[0];
     const theme = S.themes.find((t) => t.id === i.theme_id);
-    return `<button type="button" class="idee" data-action="idee" data-id="${i.id}">
+    return `<button type="button" class="idee ${i.fait ? "faite" : ""}" data-action="idee" data-id="${i.id}">
+      ${i.fait ? `<span class="badge-fait">✓ Faite</span>` : ""}
       ${photo && S.photos[photo] ? `<img src="${esc(S.photos[photo])}" alt="" loading="lazy">` : `<div class="idee-sans-photo" style="${theme ? `background:${esc(theme.couleur)}40` : ""}">💡</div>`}
       <div class="idee-texte"><div class="idee-titre">${esc(i.titre)}</div>
       ${i.domaine || theme ? `<div class="idee-meta">${esc(i.domaine || theme.titre)}</div>` : ""}</div>
@@ -649,10 +652,17 @@ function grilleIdees() {
   }).join("")}</div>`;
 }
 
-VUES.idees = () => `
+VUES.idees = () => {
+  const filtre = S.filtreIdees || "a_faire";
+  const nbFaites = S.idees.filter((i) => i.fait).length;
+  const puces = [["a_faire", `À faire (${S.idees.length - nbFaites})`], ["faites", `Faites (${nbFaites})`], ["toutes", "Toutes"]]
+    .map(([k, l]) => `<button type="button" class="puce ${filtre === k ? "actif" : ""}" data-action="filtre-idees" data-filtre="${k}">${l}</button>`).join("");
+  return `
   <button type="button" class="btn-principal" data-action="nouvelle-idee">＋ Nouvelle idée</button>
   <input type="search" id="recherche-idees" class="recherche" placeholder="🔍 Chercher une idée (thème, domaine…)" value="${esc(S.rechercheIdees || "")}">
+  <div class="puces">${puces}</div>
   <div id="grille-idees">${grilleIdees()}</div>`;
+};
 
 document.addEventListener("input", (ev) => {
   if (ev.target.id !== "recherche-idees") return;
@@ -671,9 +681,16 @@ function ficheIdee(id) {
     ${i.domaine || theme ? `<p style="margin-bottom:10px">${i.domaine ? `<span class="chip">${esc(i.domaine)}</span> ` : ""}${theme ? `<span class="chip" style="background:${esc(theme.couleur)}40;color:var(--texte)">🎨 ${esc(theme.titre)}</span>` : ""}</p>` : ""}
     ${i.description ? `<p class="texte-libre">${esc(i.description)}</p>` : ""}
     ${i.lien ? `<a class="btn-secondaire" href="${esc(i.lien)}" target="_blank" rel="noopener" style="margin:14px 0 0">🔗 Ouvrir le lien</a>` : ""}
+    ${i.fait ? `<p class="chip retenu" style="margin-top:14px">✓ Faite${i.date_fait ? " le " + dateCourte(i.date_fait) : ""}</p>` : ""}
     <div style="margin-top:16px;display:grid;gap:8px">
-      <button type="button" class="btn-principal" data-role="planifier">📅 Planifier dans le calendrier</button>
-      <button type="button" class="btn-secondaire" data-role="modifier">✏️ Modifier</button>
+      ${i.fait
+        ? `<button type="button" class="btn-secondaire" data-role="fait">↺ Remettre « à faire »</button>`
+        : `<button type="button" class="btn-principal" data-role="fait">✓ C'est fait !</button>`}
+      <button type="button" class="btn-secondaire" data-role="planifier">📅 Planifier dans le calendrier</button>
+      <div class="deux-boutons" style="margin:0">
+        <button type="button" class="btn-secondaire" data-role="modifier">✏️ Modifier</button>
+        <button type="button" class="btn-secondaire rouge" data-role="supprimer">🗑️ Supprimer</button>
+      </div>
     </div>
     ${i.auteur ? `<p class="aide" style="margin-top:12px">Ajoutée par ${esc(i.auteur)}</p>` : ""}`;
   ouvrirFeuille(i.titre, html, (f) => {
@@ -682,6 +699,30 @@ function ficheIdee(id) {
       formActivite(null, { titre: i.titre, description, theme_id: i.theme_id, date: S.jour });
     });
     $('[data-role="modifier"]', f).addEventListener("click", () => formIdee(i));
+    const fait = $('[data-role="fait"]', f);
+    fait.addEventListener("click", () => pendant(fait, "Enregistrement…", async () => {
+      const devientFaite = !i.fait;
+      await db.modifier("idees", i.id, { fait: devientFaite, date_fait: devientFaite ? aujourdhui() : null });
+      await recharger("idees");
+      fermerFeuille();
+      afficher();
+      if (devientFaite) toast("Bravo ! Idée faite ✓", {
+        label: "Écrire au journal",
+        faire: () => formEntree(null, { titre: i.titre, domaine: i.domaine || "", date: aujourdhui() }),
+      });
+    }));
+    const suppr = $('[data-role="supprimer"]', f);
+    suppr.addEventListener("click", () => {
+      if (!confirm("Supprimer l'idée « " + i.titre + " » ?")) return;
+      pendant(suppr, "Suppression…", async () => {
+        await db.supprimer("idees", i.id);
+        supprimerPhotosRetirees(i.photos, []);
+        await recharger("idees");
+        fermerFeuille();
+        afficher();
+        toast("Idée supprimée");
+      });
+    });
   });
 }
 
@@ -955,11 +996,34 @@ function htmlChoixNiveau(niveau) {
 }
 
 function brancherNiveau(f, table, element, rouvrir) {
+  const choix = $('[data-role="valide-par"]', f);
+  // Changer seulement « validé par » : enregistré tout de suite si un niveau est déjà choisi
+  if (choix) choix.addEventListener("change", async () => {
+    retenirValideur(choix.value);
+    if (!element.niveau) return;
+    try {
+      await db.modifier(table, element.id, { valide_par: choix.value });
+      await recharger(table === "sourates" ? "sourates" : "duaa");
+      afficher();
+      rouvrir();
+      toast("Enregistré ✓");
+    } catch (e) { erreur(e); }
+  });
   $$('[data-role="niveau"]', f).forEach((b) => b.addEventListener("click", async () => {
     const niveau = b.dataset.niveau || null;
     if (niveau === element.niveau) return;
+    const validePar = niveau && choix ? choix.value : "";
+    retenirValideur(validePar);
     try {
-      await db.modifier(table, element.id, { niveau, date_niveau: niveau ? aujourdhui() : null });
+      const changements = { niveau, date_niveau: niveau ? aujourdhui() : null, valide_par: validePar };
+      try {
+        await db.modifier(table, element.id, changements);
+      } catch (e) {
+        // base pas encore mise à jour (supabase/v5.sql) : on enregistre au moins le niveau
+        if (!/valide_par/.test(messageErreur(e))) throw e;
+        delete changements.valide_par;
+        await db.modifier(table, element.id, changements);
+      }
       await recharger(table === "sourates" ? "sourates" : "duaa");
       afficher();
       rouvrir();
@@ -985,7 +1049,8 @@ function ficheSourate(id) {
       <button type="button" class="btn-principal" data-action="ecouter-sourate" data-id="${s.id}" data-lecture="sourate-${s.id}">▶ Écouter</button>
       <button type="button" class="btn-secondaire ${LECTEUR.boucle ? "actif" : ""}" data-role="boucle">🔁 En boucle${LECTEUR.boucle ? " ✓" : ""}</button>
     </div>
-    <div class="titre-section">Niveau${s.date_niveau ? ` <span class="depuis">depuis le ${dateCourte(s.date_niveau)}</span>` : ""}</div>
+    <div class="titre-section">Niveau${s.date_niveau ? ` <span class="depuis">depuis le ${dateCourte(s.date_niveau)}${s.valide_par ? " · " + esc(s.valide_par) : ""}</span>` : ""}</div>
+    ${htmlValidePar(s.valide_par)}
     ${htmlChoixNiveau(s.niveau)}
     <div class="titre-section">Ses récitations</div>
     ${htmlRecitations("sourate", s.id)}
@@ -1020,7 +1085,8 @@ function ficheDuaa(id) {
       <button type="button" class="btn-secondaire" data-role="modele">🎙️ ${modeles.length ? "Refaire" : "Enregistrer"} votre voix</button>
     </div>
     ${modeles.length ? `<button type="button" class="lien-discret" data-role="voix">ou écouter la voix automatique du téléphone</button>` : ""}
-    <div class="titre-section">Niveau${d.date_niveau ? ` <span class="depuis">depuis le ${dateCourte(d.date_niveau)}</span>` : ""}</div>
+    <div class="titre-section">Niveau${d.date_niveau ? ` <span class="depuis">depuis le ${dateCourte(d.date_niveau)}${d.valide_par ? " · " + esc(d.valide_par) : ""}</span>` : ""}</div>
+    ${htmlValidePar(d.valide_par)}
     ${htmlChoixNiveau(d.niveau)}
     <div class="titre-section">Ses récitations</div>
     ${htmlRecitations("duaa", d.id)}
@@ -1108,7 +1174,7 @@ VUES.plus = () => {
       <button type="button" data-action="actualiser">🔄 Actualiser</button>
       <button type="button" data-action="prenom">👤 Mon prénom${S.prenom ? " : " + esc(S.prenom) : ""}</button>
       ${MODE_DEMO ? "" : `<button type="button" data-action="deconnexion">🚪 Se déconnecter</button>`}
-      <div class="petit">Marilou École · version 4${MODE_DEMO ? " · mode démo" : ""}</div>
+      <div class="petit">Marilou École · version 5${MODE_DEMO ? " · mode démo" : ""}</div>
     </div>`;
 };
 
@@ -1169,6 +1235,7 @@ Object.assign(ACTIONS, {
 
   // Idées
   "nouvelle-idee": () => formIdee(null),
+  "filtre-idees": (el) => { S.filtreIdees = el.dataset.filtre; afficher(); },
   idee: (el) => ficheIdee(el.dataset.id),
 
   // Arabe

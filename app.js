@@ -26,6 +26,24 @@ const DOMAINES = [
   "Vivre ensemble", "Éducation islamique",
 ];
 
+// Qui a validé un niveau (compétences, sourates, duaa)
+const VALIDEURS = ["Papa", "Maman", "Maîtresse Hafida"];
+function dernierValideur() { return localStorage.getItem("marilou-valide-par") || ""; }
+function htmlValidePar(valeur) {
+  const v = valeur || dernierValideur();
+  return `<label class="champ valide-par"><span>Validé par</span><select name="valide_par" data-role="valide-par">
+    <option value="">Choisir…</option>
+    ${VALIDEURS.map((x) => `<option ${x === v ? "selected" : ""}>${esc(x)}</option>`).join("")}
+  </select></label>`;
+}
+function retenirValideur(v) { if (v) localStorage.setItem("marilou-valide-par", v); }
+
+// Compétences côté arabe (langue arabe et éducation islamique) / côté français (tout le reste)
+function competenceArabe(c) {
+  return ["Lettres arabes", "Vocabulaire arabe", "Éducation islamique"].includes(c.domaine)
+    || /arabe|islam/i.test(c.domaine) || /en arabe/i.test(c.intitule);
+}
+
 // D'où vient une compétence (programmes de fin de moyenne section)
 const SOURCES = { fr: "Programme français", ma: "Préscolaire marocain", "fr+ma": "Programmes français et marocain" };
 
@@ -529,8 +547,10 @@ VUES.journal = () => vueJournal();
 //  VUE COMPÉTENCES
 // ---------------------------------------------------------------------
 function vueCompetences() {
+  const langue = S.langueComp || "fr";
+  const dansOnglet = S.competences.filter((c) => (langue === "ar") === competenceArabe(c));
   const compte = { a_evaluer: 0, en_cours: 0, a_confirmer: 0, acquis: 0 };
-  S.competences.forEach((c) => { compte[c.niveau || "a_evaluer"]++; });
+  dansOnglet.forEach((c) => { compte[c.niveau || "a_evaluer"]++; });
   const blocs = ORDRE_NIVEAUX.map((n) => [n, NIVEAUX[n].label, NIVEAUX[n].couleur]);
   if (compte.a_evaluer) blocs.unshift(["a_evaluer", "À évaluer", "var(--pale)"]);
 
@@ -542,6 +562,7 @@ function vueCompetences() {
   // Derniers progrès
   const derniers = S.historique
     .filter((h) => h.note !== "Bilan de départ")
+    .filter((h) => dansOnglet.some((c) => c.id === h.competence_id))
     .sort((a, b) => b.date.localeCompare(a.date) || String(b.created_at || "").localeCompare(String(a.created_at || "")))
     .slice(0, 3)
     .map((h) => {
@@ -550,7 +571,7 @@ function vueCompetences() {
     }).join("");
 
   // Compétences regroupées par domaine
-  const visibles = S.competences.filter((c) => S.filtre === "tous" || (c.niveau || "a_evaluer") === S.filtre);
+  const visibles = dansOnglet.filter((c) => S.filtre === "tous" || (c.niveau || "a_evaluer") === S.filtre);
   const ordreDomaines = tousLesDomaines();
   const domaines = [...new Set(visibles.map((c) => c.domaine))]
     .sort((a, b) => ordreDomaines.indexOf(a) - ordreDomaines.indexOf(b));
@@ -564,7 +585,13 @@ function vueCompetences() {
     return `<section class="carte domaine" style="padding:0"><h3>${esc(d)}</h3>${lignes}</section>`;
   }).join("");
 
+  const onglets = `<div class="segments onglets-internes">
+    <label><input type="radio" name="langue-comp" value="fr" data-action="langue-comp" ${langue === "fr" ? "checked" : ""}><span>🇫🇷 Français</span></label>
+    <label><input type="radio" name="langue-comp" value="ar" data-action="langue-comp" ${langue === "ar" ? "checked" : ""}><span>🇲🇦 Arabe</span></label>
+  </div>`;
+
   return `
+    ${onglets}
     ${resume}
     ${S.filtre !== "tous" ? `<button type="button" class="btn-secondaire" data-action="filtre" data-niveau="tous" style="margin-bottom:14px">Afficher toutes les compétences</button>` : ""}
     ${derniers && S.filtre === "tous" ? `<div class="titre-section" style="margin-top:4px">Derniers progrès</div><section class="carte">${derniers}</section>` : ""}
@@ -1019,6 +1046,7 @@ function ficheCompetence(id) {
         ${ORDRE_NIVEAUX.map((n) => `<button type="button" data-role="choix" data-niveau="${n}" style="--c:${NIVEAUX[n].couleur}" class="${n === c.niveau ? "actif" : ""}">
           <span class="rond"></span>${NIVEAUX[n].label}</button>`).join("")}
       </div>
+      ${htmlValidePar("")}
       <label class="champ"><span>Observation (facultatif)</span>
         <textarea name="note" placeholder="Ex. : elle compte jusqu'à 15 sans se tromper"></textarea></label>
       <button type="submit" class="btn-principal">Enregistrer</button>
@@ -1046,8 +1074,10 @@ function ficheCompetence(id) {
       const note = formNiv.note.value.trim();
       if (choisi === c.niveau && !note) { fermerFeuille(); return; }
       if (!choisi) { toast("Choisis d'abord un niveau."); return; }
+      const validePar = formNiv.valide_par.value;
+      retenirValideur(validePar);
       pendant($('button[type="submit"]', formNiv), "Enregistrement…", async () => {
-        await db.ajouter("competences_historique", [{ id: nouvelId(), competence_id: id, niveau: choisi, date: aujourdhui(), note, auteur: S.prenom }]);
+        await db.ajouter("competences_historique", [{ id: nouvelId(), competence_id: id, niveau: choisi, date: aujourdhui(), note, auteur: validePar || S.prenom }]);
         if (choisi !== c.niveau) await db.modifier("competences", id, { niveau: choisi, updated_at: new Date().toISOString() });
         await recharger("competences", "historique");
         fermerFeuille();
@@ -1221,6 +1251,7 @@ const ACTIONS = {
   "voir-photo": (el) => voirPhoto(el.dataset.chemin),
 
   // Compétences
+  "langue-comp": (el) => { S.langueComp = el.value; S.filtre = "tous"; afficher(); },
   filtre: (el) => { S.filtre = S.filtre === el.dataset.niveau ? "tous" : el.dataset.niveau; afficher(); },
   competence: (el) => ficheCompetence(el.dataset.id),
   "nouvelle-competence": () => formNouvelleCompetence(),

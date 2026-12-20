@@ -37,7 +37,8 @@ Tant que Supabase n'est pas relié (fichier `config.js` vide), l'appli fonctionn
 3. Cliquer sur **Run**. Le message *Success* doit apparaître.
 4. Recommencer avec le fichier [`supabase/v2.sql`](supabase/v2.sql) (nouvelle page *New query*),
    puis avec [`supabase/v3.sql`](supabase/v3.sql) (vocabulaire en images)
-   et [`supabase/v4.sql`](supabase/v4.sql) (idées, compétences de fin de MS, histoires et comptines).
+   et [`supabase/v4.sql`](supabase/v4.sql) (idées, compétences de fin de MS, histoires et comptines),
+   puis [`supabase/v5.sql`](supabase/v5.sql) (« validé par » pour le Coran et les duaa, idées faites).
 
 ### 3. Créer vos deux comptes et fermer les inscriptions
 1. Menu de gauche → **Authentication** → **Users** → *Add user* → *Create new user* :
@@ -86,6 +87,7 @@ accès à rien.
 | `supabase/v2.sql` | tables de la version 2 (fabriqué par `node outils/generer-v2.js`) |
 | `supabase/v3.sql` | vocabulaire en images (fabriqué par `node outils/generer-v3.js`) |
 | `supabase/v4.sql` | contenu de départ (fabriqué par `node outils/generer-v4.js`) |
+| `supabase/v5.sql` | « validé par » et idées faites |
 | `polices/` | police arabe Amiri (licence SIL OFL) |
 | `sw.js`, `manifest.json`, `icones/` | installation sur l'écran d'accueil |
 | `lib/supabase.js` | bibliothèque Supabase (version 2.120.1) |

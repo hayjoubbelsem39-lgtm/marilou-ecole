@@ -647,3 +647,13 @@ body.avec-lecteur .toast { bottom: calc(140px + var(--bas)); }
 
 /* Un élément caché le reste, quel que soit son style */
 [hidden] { display: none !important; }
+
+/* ---------- Version 5 ---------- */
+.idee { position: relative; }
+.idee.faite { opacity: 0.75; }
+.badge-fait {
+  position: absolute; top: 8px; left: 8px; z-index: 1; padding: 3px 9px; border-radius: 999px;
+  background: var(--acquis); color: #fff; font-size: 0.75rem; font-weight: 700;
+}
+.btn-secondaire.rouge { background: #fdecec; color: var(--cours); }
+.valide-par select { width: 100%; }
