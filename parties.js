@@ -644,7 +644,8 @@ VUES.arabe = () => {
   const comptines = S.audios.filter((a) => a.categorie === "comptine")
     .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
   return `
-    <div class="titre-section" style="margin-top:4px">Vocabulaire</div>
+    ${typeof htmlVocabEnImages === "function" ? htmlVocabEnImages() : ""}
+    <div class="titre-section">Notes d'atelier</div>
     ${fiches.map((v) => {
       const mots = lignesVocabulaire(v.mots);
       const apercu = mots.filter((m) => m.ar).slice(0, 4).map((m) => esc(m.ar)).join(" · ");
@@ -653,8 +654,8 @@ VUES.arabe = () => {
         ${apercu ? `<div class="ar apercu" lang="ar" dir="rtl">${apercu}</div>` : ""}
         <div class="aide">${mots.length} mot${mots.length > 1 ? "s" : ""} · ${dateCourte(v.date)}</div>
       </button>`;
-    }).join("") || `<div class="vide" style="padding:16px">Pas encore de fiche. Notez les mots vus en atelier, un thème par fiche.</div>`}
-    <button type="button" class="btn-principal" data-action="nouvelle-fiche-vocab">＋ Nouvelle fiche de vocabulaire</button>
+    }).join("") || `<div class="vide" style="padding:16px">Notez ici les mots vus en atelier, avec une photo de la fiche de la maîtresse.</div>`}
+    <button type="button" class="btn-principal" data-action="nouvelle-fiche-vocab">＋ Nouvelle note d'atelier</button>
 
     <div class="titre-section">Comptines</div>
     ${comptines.length ? `<section class="carte liste-sons">${comptines.map((a) => htmlAudio(a, { sansCategorie: true })).join("")}</section>` : ""}
@@ -972,7 +973,7 @@ VUES.plus = () => {
   const cartes = [
     ["emploi", "🗓️", "Emploi du temps", nbCreneaux ? `${nbCreneaux} activité${nbCreneaux > 1 ? "s" : ""} par semaine` : "Ballet, ateliers…"],
     ["idees", "💡", "Boîte à idées", S.idees.length ? `${S.idees.length} idée${S.idees.length > 1 ? "s" : ""}` : "Le mini Pinterest"],
-    ["arabe", "🌙", "Arabe", S.vocabulaire.length ? `${S.vocabulaire.length} fiche${S.vocabulaire.length > 1 ? "s" : ""} de vocabulaire` : "Vocabulaire, comptines"],
+    ["arabe", "🌙", "Arabe", S.mots.length ? `${S.mots.filter((m) => m.statut === "retenu").length}/${S.mots.length} mots retenus` : "Vocabulaire, comptines"],
     ["audio", "🎧", "Audio", nbSons ? `${nbSons} son${nbSons > 1 ? "s" : ""}` : "Histoires, enregistrements"],
   ];
   return `
@@ -990,7 +991,7 @@ VUES.plus = () => {
       <button type="button" data-action="actualiser">🔄 Actualiser</button>
       <button type="button" data-action="prenom">👤 Mon prénom${S.prenom ? " : " + esc(S.prenom) : ""}</button>
       ${MODE_DEMO ? "" : `<button type="button" data-action="deconnexion">🚪 Se déconnecter</button>`}
-      <div class="petit">Marilou École · version 2${MODE_DEMO ? " · mode démo" : ""}</div>
+      <div class="petit">Marilou École · version 3${MODE_DEMO ? " · mode démo" : ""}</div>
     </div>`;
 };
 

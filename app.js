@@ -159,6 +159,7 @@ function stockageDemo() {
     activites: [["journal", "activite_id", "vider"]],
     competences: [["competences_historique", "competence_id", "supprimer"]],
     creneaux: [["creneaux_annules", "creneau_id", "supprimer"]],
+    vocab_themes: [["mots", "theme_id", "supprimer"]],
   };
   return {
     async lister(table) { return (lire()[table] || []).slice(); },
@@ -222,7 +223,9 @@ const S = {
   prenom: "",
   themes: [], activites: [], journal: [], competences: [], historique: [],
   creneaux: [], annules: [], idees: [], vocabulaire: [], sourates: [], duaa: [], audios: [],
+  vocabThemes: [], mots: [],
   v2Manquante: false,        // la base n'a pas encore les tables de la version 2
+  v3Manquante: false,        // … ni celles de la version 3 (vocabulaire en images)
   photos: {},                // chemin -> adresse affichable
   sons: {},                  // chemin -> adresse des enregistrements audio
   photosLues: 0,             // moment de la dernière lecture des adresses
@@ -243,25 +246,31 @@ const TABLES = {
   sourates: "sourates",
   duaa: "duaa",
   audios: "audios",
+  // version 3
+  vocabThemes: "vocab_themes",
+  mots: "mots",
 };
 const TABLES_V2 = ["creneaux", "annules", "idees", "vocabulaire", "sourates", "duaa", "audios"];
+const TABLES_V3 = ["vocabThemes", "mots"];
 
 async function recharger(...noms) {
   const liste = noms.length ? noms : Object.keys(TABLES);
-  let v2Absente = false;
+  let v2Absente = false, v3Absente = false;
   const res = await Promise.all(liste.map(async (n) => {
     try {
       return await db.lister(TABLES[n]);
     } catch (e) {
       // Tables de la version 2 pas encore créées dans Supabase : l'appli continue sans elles
       if (TABLES_V2.includes(n)) { v2Absente = true; return []; }
+      if (TABLES_V3.includes(n)) { v3Absente = true; return []; }
       throw e;
     }
   }));
   liste.forEach((n, i) => { S[n] = res[i]; });
   if (liste.some((n) => TABLES_V2.includes(n))) S.v2Manquante = v2Absente;
+  if (liste.some((n) => TABLES_V3.includes(n))) S.v3Manquante = v3Absente;
   S.chargeLe = Date.now();
-  if (liste.some((n) => ["journal", "idees", "vocabulaire"].includes(n))) await chargerPhotos();
+  if (liste.some((n) => ["journal", "idees", "vocabulaire", "mots"].includes(n))) await chargerPhotos();
   if (liste.includes("audios")) await chargerSons();
 }
 
@@ -271,7 +280,8 @@ async function chargerPhotos() {
     S.photos = {};
     S.photosLues = Date.now();
   }
-  const toutes = [...S.journal, ...S.idees, ...S.vocabulaire].flatMap((e) => e.photos || []);
+  const toutes = [...S.journal, ...S.idees, ...S.vocabulaire].flatMap((e) => e.photos || [])
+    .concat(S.mots.map((m) => m.photo).filter(Boolean));
   const manquantes = [...new Set(toutes)].filter((c) => !S.photos[c]);
   if (!manquantes.length) return;
   try {
@@ -330,8 +340,10 @@ const TITRES = {
   calendrier: "Calendrier", journal: "Journal", competences: "Compétences",
   coran: "Coran et duaa", plus: "Plus",
   emploi: "Emploi du temps", idees: "Boîte à idées", arabe: "Arabe", audio: "Audio",
+  mots: () => ((S.vocabThemes.find((t) => t.id === S.themeVocab) || {}).nom || "Vocabulaire"),
 };
-const SOUS_VUES = ["emploi", "idees", "arabe", "audio"]; // ouvertes depuis "Plus"
+const SOUS_VUES = ["emploi", "idees", "arabe", "audio", "mots"]; // ouvertes depuis "Plus"
+const PARENTS = { mots: "arabe" };                              // sinon on revient à "Plus"
 const VUES = {};  // nom -> fonction qui renvoie le HTML (remplie plus bas et dans parties.js)
 
 function afficherAppli() {
@@ -361,12 +373,16 @@ function afficher() {
   const contenu = $("#contenu");
   if (!contenu) return;
   const sousVue = SOUS_VUES.includes(S.vue);
-  $("#titre-vue").textContent = TITRES[S.vue];
+  const titre = TITRES[S.vue];
+  $("#titre-vue").textContent = typeof titre === "function" ? titre() : titre;
   $(".entete .retour").hidden = !sousVue;
+  $(".entete .retour").dataset.vue = PARENTS[S.vue] || "plus";
   $$(".onglet").forEach((b) => b.classList.toggle("actif", b.dataset.vue === (sousVue ? "plus" : S.vue)));
   // Rappel tant que la base n'a pas été mise à jour pour la version 2
   $("#bandeau-v2").innerHTML = S.v2Manquante && !MODE_DEMO
     ? `<div class="bandeau-demo">⚠️ Base de données à mettre à jour (fichier supabase/v2.sql) : emploi du temps, idées, arabe, Coran et audio ne peuvent pas encore enregistrer.</div>`
+    : S.v3Manquante && !MODE_DEMO
+    ? `<div class="bandeau-demo">⚠️ Base de données à mettre à jour (fichier supabase/v3.sql) pour le vocabulaire en images.</div>`
     : "";
   contenu.innerHTML = VUES[S.vue]();
   if (typeof majLecteur === "function") majLecteur();
@@ -1118,6 +1134,10 @@ async function entrer(utilisateur) {
     if (MODE_DEMO && !S.sourates.length && !localStorage.getItem("marilou-demo-v2")) {
       await remplirDemoV2();   // dans parties.js
       await recharger();
+    }
+    if (MODE_DEMO && !S.vocabThemes.length && !localStorage.getItem("marilou-demo-v3")) {
+      await remplirDemoV3();   // dans vocabulaire.js
+      await recharger("vocabThemes", "mots");
     }
   } catch (e) {
     console.error(e);
