@@ -186,6 +186,41 @@ function enregistreur(zone) {
   };
 }
 
+// ---------- Langue d'un son (onglets Français / Arabe de la page Audio) ----------
+// La base a-t-elle la colonne "langue" ? (ajoutée par supabase/v6.sql)
+function colonneLangue() { return MODE_DEMO || S.audios.some((a) => "langue" in a); }
+
+function langueAudio(a) {
+  if (a.langue === "ar" || a.langue === "fr") return a.langue;
+  if (["sourate", "duaa", "mot"].includes(a.ref_type) || a.categorie === "recitation") return "ar";
+  if (a.ref_type === "texte") {
+    const t = S.audios.find((x) => x.id === a.ref_id);
+    if (t) return langueAudio(t);
+  }
+  return surtoutArabe(a.texte || a.titre || "") ? "ar" : "fr";
+}
+// Plus de lettres arabes que de lettres latines ?
+function surtoutArabe(texte) {
+  // on ne compte pas la traduction, écrite sur une ligne qui commence par « — »
+  const t = String(texte).split("\n").filter((l) => !/^\s*[—-]/.test(l)).join("\n");
+  const ar = (t.match(/[\u0621-\u064A]/g) || []).length;
+  const latin = (t.match(/[A-Za-zÀ-ÿ]/g) || []).length;
+  return ar > latin;
+}
+
+function htmlChoixLangue(valeur) {
+  const v = valeur || S.langueAudio || "fr";
+  return `<div class="champ"><span>Langue</span><div class="segments">
+    <label><input type="radio" name="langue" value="fr" ${v === "fr" ? "checked" : ""}><span>🇫🇷 Français</span></label>
+    <label><input type="radio" name="langue" value="ar" ${v === "ar" ? "checked" : ""}><span>🇲🇦 Arabe</span></label>
+  </div></div>`;
+}
+// Ajoute la langue choisie aux valeurs à enregistrer (si la base la connaît)
+function avecLangue(valeurs, form) {
+  if (colonneLangue() && form.langue) valeurs.langue = form.langue.value;
+  return valeurs;
+}
+
 // Feuille "nouvel enregistrement" (avec ou sans champs titre / catégorie / thème)
 function formEnregistrement(opts) {
   const o = { titre: "", categorie: "autre", ref_type: "", ref_id: "", champs: true, remplacer: false, apres: null, ...opts };
@@ -195,6 +230,7 @@ function formEnregistrement(opts) {
       <label class="champ"><span>Catégorie</span><select name="categorie">
         ${Object.entries(CATEGORIES_AUDIO).map(([k, c]) => `<option value="${k}" ${k === o.categorie ? "selected" : ""}>${c.emoji} ${c.label}</option>`).join("")}
       </select></label>
+      ${htmlChoixLangue(o.langue)}
       <label class="champ"><span>Thème (facultatif)</span><select name="theme_id">${optionsThemes(null)}</select></label>` : ""}
     <div data-role="enregistreur"></div>
     <button type="submit" class="btn-principal">Enregistrer</button>
@@ -216,14 +252,15 @@ function formEnregistrement(opts) {
             if (ancien.chemin) db.supprimerFichiers("audios", [ancien.chemin]).catch(console.error);
           }
         }
-        await db.ajouter("audios", [{
+        const ligne = {
           id: nouvelId(),
           titre: o.champs ? form.titre.value.trim() : o.titre,
           categorie: o.champs ? form.categorie.value : o.categorie,
           theme_id: o.champs ? form.theme_id.value || null : null,
           chemin, lien: "", ref_type: o.ref_type, ref_id: o.ref_id,
           date: aujourdhui(), auteur: S.prenom,
-        }]);
+        };
+        await db.ajouter("audios", [o.champs ? avecLangue(ligne, form) : ligne]);
         await recharger("audios");
         fermerFeuille();
         afficher();
@@ -234,13 +271,14 @@ function formEnregistrement(opts) {
   });
 }
 
-function formLienAudio(categorie) {
+function formLienAudio(categorie, langue) {
   const html = `<form>
     <label class="champ"><span>Titre</span><input name="titre" required placeholder="Ex. : Le loup et les 7 chevreaux"></label>
     <label class="champ"><span>Lien (YouTube, podcast…)</span><input name="lien" type="url" required placeholder="https://…"></label>
     <label class="champ"><span>Catégorie</span><select name="categorie">
       ${Object.entries(CATEGORIES_AUDIO).filter(([k]) => k !== "prononciation").map(([k, c]) => `<option value="${k}" ${k === categorie ? "selected" : ""}>${c.emoji} ${c.label}</option>`).join("")}
     </select></label>
+    ${htmlChoixLangue(langue)}
     <label class="champ"><span>Thème (facultatif)</span><select name="theme_id">${optionsThemes(null)}</select></label>
     <button type="submit" class="btn-principal">Ajouter</button>
   </form>`;
@@ -249,11 +287,11 @@ function formLienAudio(categorie) {
     form.addEventListener("submit", (ev) => {
       ev.preventDefault();
       pendant($('button[type="submit"]', form), "Enregistrement…", async () => {
-        await db.ajouter("audios", [{
+        await db.ajouter("audios", [avecLangue({
           id: nouvelId(), titre: form.titre.value.trim(), lien: form.lien.value.trim(), chemin: "",
           categorie: form.categorie.value, theme_id: form.theme_id.value || null,
           ref_type: "", ref_id: "", date: aujourdhui(), auteur: S.prenom,
-        }]);
+        }, form)]);
         await recharger("audios");
         fermerFeuille();
         afficher();
@@ -271,6 +309,7 @@ function formModifierAudio(a) {
     <label class="champ"><span>Catégorie</span><select name="categorie">
       ${Object.entries(CATEGORIES_AUDIO).map(([k, c]) => `<option value="${k}" ${k === a.categorie ? "selected" : ""}>${c.emoji} ${c.label}</option>`).join("")}
     </select></label>
+    ${a.ref_type ? "" : htmlChoixLangue(langueAudio(a))}
     <label class="champ"><span>Thème (facultatif)</span><select name="theme_id">${optionsThemes(a.theme_id)}</select></label>
     <button type="submit" class="btn-principal">Enregistrer</button>
     <button type="button" class="btn-danger" data-role="supprimer">Supprimer</button>
@@ -280,7 +319,7 @@ function formModifierAudio(a) {
     form.addEventListener("submit", (ev) => {
       ev.preventDefault();
       pendant($('button[type="submit"]', form), "Enregistrement…", async () => {
-        const changements = { titre: form.titre.value.trim(), categorie: form.categorie.value, theme_id: form.theme_id.value || null };
+        const changements = avecLangue({ titre: form.titre.value.trim(), categorie: form.categorie.value, theme_id: form.theme_id.value || null }, form);
         if (a.lien) changements.lien = form.lien.value.trim();
         await db.modifier("audios", a.id, changements);
         await recharger("audios");
@@ -425,7 +464,8 @@ function formTexte(a) {
     <div class="champ"><span>Catégorie</span><div class="segments">
       ${["histoire", "comptine"].map((k) => `<label><input type="radio" name="categorie" value="${k}" ${x.categorie === k ? "checked" : ""}><span>${CATEGORIES_AUDIO[k].emoji} ${CATEGORIES_AUDIO[k].label}</span></label>`).join("")}
     </div></div>
-    <label class="champ"><span>Le texte (français ou arabe)</span><textarea name="texte" dir="auto" rows="10" required>${esc(x.texte)}</textarea></label>
+    ${htmlChoixLangue(a ? langueAudio(a) : null)}
+    <label class="champ"><span>Le texte</span><textarea name="texte" dir="auto" rows="10" required>${esc(x.texte)}</textarea></label>
     <label class="champ"><span>Thème (facultatif)</span><select name="theme_id">${optionsThemes(x.theme_id)}</select></label>
     <button type="submit" class="btn-principal">Enregistrer</button>
     ${neuf ? "" : `<button type="button" class="btn-danger" data-role="supprimer">Supprimer</button>`}
@@ -435,7 +475,7 @@ function formTexte(a) {
     form.addEventListener("submit", (ev) => {
       ev.preventDefault();
       pendant($('button[type="submit"]', form), "Enregistrement…", async () => {
-        const valeurs = { titre: form.titre.value.trim(), categorie: form.categorie.value, texte: form.texte.value.trim(), theme_id: form.theme_id.value || null };
+        const valeurs = avecLangue({ titre: form.titre.value.trim(), categorie: form.categorie.value, texte: form.texte.value.trim(), theme_id: form.theme_id.value || null }, form);
         let id = a && a.id;
         if (neuf) {
           id = nouvelId();
@@ -463,14 +503,21 @@ function formTexte(a) {
 
 // ---------- Vue Audio ----------
 VUES.audio = () => {
-  const filtre = S.filtreAudio || "tous";
-  const liste = S.audios
-    .filter((a) => a.categorie !== "prononciation")
+  const langue = S.langueAudio || "fr";
+  const categories = langue === "ar" ? ["histoire", "comptine", "recitation", "autre"] : ["histoire", "comptine", "autre"];
+  let filtre = S.filtreAudio || "tous";
+  if (filtre !== "tous" && !categories.includes(filtre)) filtre = "tous";
+  const dansOnglet = S.audios.filter((a) => a.categorie !== "prononciation" && langueAudio(a) === langue);
+  const liste = dansOnglet
     .filter((a) => filtre === "tous" || a.categorie === filtre)
     .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
-  const puces = [["tous", "Tout"], ...["histoire", "comptine", "recitation", "autre"].map((k) => [k, CATEGORIES_AUDIO[k].pluriel])]
+  const puces = [["tous", "Tout"], ...categories.map((k) => [k, CATEGORIES_AUDIO[k].pluriel])]
     .map(([k, l]) => `<button type="button" class="puce ${filtre === k ? "actif" : ""}" data-action="filtre-audio" data-filtre="${k}">${l}</button>`).join("");
   return `
+    <div class="segments onglets-internes">
+      <label><input type="radio" name="langue-audio" value="fr" data-action="langue-audio" ${langue === "fr" ? "checked" : ""}><span>🇫🇷 Français</span></label>
+      <label><input type="radio" name="langue-audio" value="ar" data-action="langue-audio" ${langue === "ar" ? "checked" : ""}><span>🇲🇦 Arabe</span></label>
+    </div>
     <div class="deux-boutons">
       <button type="button" class="btn-principal" data-action="nouvel-enregistrement">🎙️ Enregistrer</button>
       <button type="button" class="btn-secondaire" data-action="nouveau-lien" data-categorie="histoire">🔗 Un lien</button>
@@ -799,7 +846,7 @@ const STATUTS_VOCAB = { vu: "Vu en atelier", retenu: "Bien retenu ✓" };
 
 VUES.arabe = () => {
   const fiches = S.vocabulaire.slice().sort((a, b) => b.date.localeCompare(a.date) || String(b.created_at || "").localeCompare(String(a.created_at || "")));
-  const comptines = S.audios.filter((a) => a.categorie === "comptine" && a.ref_type !== "texte" && (!estUnTexte(a) || ARABE.test(a.texte)))
+  const comptines = S.audios.filter((a) => a.categorie === "comptine" && a.ref_type !== "texte" && langueAudio(a) === "ar")
     .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
   return `
     ${typeof htmlVocabEnImages === "function" ? htmlVocabEnImages() : ""}
@@ -818,8 +865,8 @@ VUES.arabe = () => {
     <div class="titre-section">Comptines</div>
     ${comptines.length ? `<section class="carte liste-sons">${comptines.map((a) => htmlAudio(a, { sansCategorie: true })).join("")}</section>` : ""}
     <div class="deux-boutons">
-      <button type="button" class="btn-secondaire" data-action="nouvel-enregistrement" data-categorie="comptine">🎙️ Enregistrer</button>
-      <button type="button" class="btn-secondaire" data-action="nouveau-lien" data-categorie="comptine">🔗 Un lien</button>
+      <button type="button" class="btn-secondaire" data-action="nouvel-enregistrement" data-categorie="comptine" data-langue="ar">🎙️ Enregistrer</button>
+      <button type="button" class="btn-secondaire" data-action="nouveau-lien" data-categorie="comptine" data-langue="ar">🔗 Un lien</button>
     </div>
 
     <div class="titre-section">Lettres</div>
@@ -1175,7 +1222,7 @@ VUES.plus = () => {
       <button type="button" data-action="couleurs">🎨 Couleurs de l'appli</button>
       <button type="button" data-action="prenom">👤 Mon prénom${S.prenom ? " : " + esc(S.prenom) : ""}</button>
       ${MODE_DEMO ? "" : `<button type="button" data-action="deconnexion">🚪 Se déconnecter</button>`}
-      <div class="petit">Marilou École · version 6${MODE_DEMO ? " · mode démo" : ""}</div>
+      <div class="petit">Marilou École · version 7${MODE_DEMO ? " · mode démo" : ""}</div>
     </div>`;
 };
 
@@ -1288,9 +1335,10 @@ Object.assign(ACTIONS, {
   },
 
   // Audio
+  "langue-audio": (el) => { S.langueAudio = el.value; afficher(); },
   "filtre-audio": (el) => { S.filtreAudio = el.dataset.filtre; afficher(); },
-  "nouvel-enregistrement": (el) => formEnregistrement({ categorie: el.dataset.categorie || (S.filtreAudio && S.filtreAudio !== "tous" ? S.filtreAudio : "histoire") }),
-  "nouveau-lien": (el) => formLienAudio(el.dataset.categorie || "histoire"),
+  "nouvel-enregistrement": (el) => formEnregistrement({ categorie: el.dataset.categorie || (S.filtreAudio && S.filtreAudio !== "tous" ? S.filtreAudio : "histoire"), langue: el.dataset.langue }),
+  "nouveau-lien": (el) => formLienAudio(el.dataset.categorie || "histoire", el.dataset.langue),
   "modifier-audio": (el) => formModifierAudio(S.audios.find((x) => x.id === el.dataset.id)),
   "lire-texte": (el) => ficheTexte(el.dataset.id),
   "nouveau-texte": () => formTexte(null),
