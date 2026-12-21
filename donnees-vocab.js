@@ -1,5 +1,5 @@
 // =====================================================================
-//  VOCABULAIRE ARABE DE DÉPART : 11 thèmes de 20 mots
+//  VOCABULAIRE ARABE DE DÉPART : 11 thèmes de 20 mots + le cycle de la plante
 //  [image, mot arabe avec harakat, traduction]
 //  Utilisé en mode démo et pour fabriquer supabase/v3.sql
 //  (outils/generer-v3.js). En ligne, les mots sont dans la base et
@@ -8,6 +8,32 @@
 // =====================================================================
 
 window.VOCAB_DEPART = [
+  ["cycle-plante", "Le cycle de la plante", "🌱", [
+    ["🌰", "بِذْرَة", "graine"],
+    ["🫘", "عَدَس", "lentilles"],
+    ["🌱", "نَبْتَة", "petite plante, pousse"],
+    ["🫚", "جِذْر", "racine"],
+    ["🎋", "سَاق", "tige"],
+    ["🍃", "وَرَقَة", "feuille"],
+    ["🌸", "زَهْرَة", "fleur"],
+    ["🍎", "ثَمَرَة", "fruit"],
+    ["🟫", "تُرْبَة", "terre"],
+    ["🪴", "أَصِيص", "pot de fleurs"],
+    ["💧", "مَاء", "eau"],
+    ["☀️", "شَمْس", "soleil"],
+    ["💡", "ضَوْء", "lumière"],
+    ["🌬️", "هَوَاء", "air"],
+    ["🚿", "مِرَشَّة", "arrosoir"],
+    ["🏡", "حَدِيقَة", "jardin"],
+    ["🧑‍🌾", "بُسْتَانِيّ", "jardinier"],
+    ["⛏️", "يَحْفِر", "il creuse (creuser)"],
+    ["🤲", "يَزْرَع", "il plante, il sème (planter)"],
+    ["💦", "يَسْقِي", "il arrose (arroser)"],
+    ["🐣", "تَنْبُت", "elle germe (germer)"],
+    ["📏", "تَنْمُو", "elle pousse, elle grandit (pousser)"],
+    ["🥀", "تَذْبُل", "elle fane (faner)"],
+  ]],
+
   ["animaux", "Les animaux", "🐾", [
     ["🐱", "قِطّ", "chat"],
     ["🐶", "كَلْب", "chien"],
