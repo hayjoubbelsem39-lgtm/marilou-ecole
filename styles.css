@@ -589,8 +589,8 @@ body.avec-lecteur .toast { bottom: calc(140px + var(--bas)); }
 .tuile-theme .emoji { font-size: 2rem; line-height: 1.2; }
 .tuile-theme .nom { font-weight: 700; font-size: 0.95rem; line-height: 1.25; }
 .tuile-theme .sous { font-size: 0.78rem; color: var(--doux); }
-.progres { display: flex; width: 100%; height: 6px; border-radius: 3px; background: var(--fond); overflow: hidden; margin-top: 4px; }
-.progres i { display: block; height: 100%; }
+.barre-progres { display: flex; width: 100%; height: 6px; border-radius: 3px; background: var(--fond); overflow: hidden; margin-top: 4px; }
+.barre-progres i { display: block; height: 100%; }
 
 .grille-mots { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-bottom: 10px; }
 .carte-mot {

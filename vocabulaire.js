@@ -77,7 +77,7 @@ function htmlVocabEnImages() {
         return `<button type="button" class="tuile-theme" data-action="theme-vocab" data-id="${esc(t.id)}">
           <span class="emoji">${esc(t.emoji || "📚")}</span>
           <span class="nom">${esc(t.nom)}</span>
-          <span class="progres"><i style="width:${(c.retenu / n) * 100}%;background:var(--acquis)"></i><i style="width:${(c.vu / n) * 100}%;background:var(--confirmer)"></i></span>
+          <span class="barre-progres"><i style="width:${(c.retenu / n) * 100}%;background:var(--acquis)"></i><i style="width:${(c.vu / n) * 100}%;background:var(--confirmer)"></i></span>
           <span class="sous">${c.retenu}/${mots.length} retenu${c.retenu > 1 ? "s" : ""}</span>
         </button>`;
       }).join("")}
