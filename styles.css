@@ -90,7 +90,8 @@ input, textarea { unicode-bidi: plaintext; }
   position: sticky; top: 0; z-index: 10;
   display: flex; align-items: center; gap: 4px;
   padding: calc(10px + var(--haut)) 16px 10px;
-  background: rgba(250, 246, 240, 0.94);
+  background: var(--fond);
+  background: color-mix(in srgb, var(--fond) 94%, transparent);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
@@ -657,3 +658,12 @@ body.avec-lecteur .toast { bottom: calc(140px + var(--bas)); }
 }
 .btn-secondaire.rouge { background: #fdecec; color: var(--cours); }
 .valide-par select { width: 100%; }
+
+/* ---------- Couleurs de l'appli (version 6) ---------- */
+.couleurs-appli { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 6px; }
+.couleurs-appli label { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.couleurs-appli span { width: 44px; height: 44px; }
+.couleurs-appli em { font-style: normal; font-size: 0.75rem; color: var(--doux); text-align: center; }
+.apercu-couleurs { margin: 4px 0 10px; background: var(--fond); box-shadow: inset 0 0 0 1px var(--ligne); }
+.couleurs-appli label { position: relative; }
+.couleurs-appli input { top: 0; left: 0; }

@@ -1172,9 +1172,10 @@ VUES.plus = () => {
     <div class="titre-section">Réglages</div>
     <div class="menu-liste">
       <button type="button" data-action="actualiser">🔄 Actualiser</button>
+      <button type="button" data-action="couleurs">🎨 Couleurs de l'appli</button>
       <button type="button" data-action="prenom">👤 Mon prénom${S.prenom ? " : " + esc(S.prenom) : ""}</button>
       ${MODE_DEMO ? "" : `<button type="button" data-action="deconnexion">🚪 Se déconnecter</button>`}
-      <div class="petit">Marilou École · version 5${MODE_DEMO ? " · mode démo" : ""}</div>
+      <div class="petit">Marilou École · version 6${MODE_DEMO ? " · mode démo" : ""}</div>
     </div>`;
 };
 
@@ -1192,6 +1193,72 @@ async function remplirDemoV2() {
   }));
   await db.ajouter("duaa", window.DUAA.map(([titre, texte_ar, traduction, niveau], i) =>
     ({ id: nouvelId(), titre, texte_ar, traduction, niveau, date_niveau: niveau ? auj : null, ordre: i + 1 })));
+}
+
+// =====================================================================
+//  COULEURS DE L'APPLI (réglage propre à chaque téléphone)
+// =====================================================================
+const COULEURS_APPLI = [
+  ["Vert sauge", "#3d7a6a", "#e3efeb"],
+  ["Turquoise",  "#14808f", "#dcf0f2"],
+  ["Bleu",       "#3a6ea5", "#e2ecf6"],
+  ["Bleu nuit",  "#2f4a6d", "#e3e8ef"],
+  ["Violet",     "#7656bd", "#ece6f8"],
+  ["Rose",       "#c0527d", "#fae5ee"],
+  ["Corail",     "#cc5f47", "#fbe7e1"],
+  ["Moutarde",   "#9c720c", "#f6eed7"],
+];
+const FONDS_APPLI = [
+  ["Crème",      "#faf6f0"],
+  ["Blanc",      "#f5f6f8"],
+  ["Rose pâle",  "#fcf3f5"],
+  ["Bleu pâle",  "#f2f6fa"],
+  ["Vert pâle",  "#f3f7f2"],
+];
+
+function appliquerCouleurs() {
+  let choix = {};
+  try { choix = JSON.parse(localStorage.getItem("marilou-couleurs")) || {}; } catch (e) { /* réglage illisible : couleurs de base */ }
+  const c = COULEURS_APPLI.find((x) => x[1] === choix.principal) || COULEURS_APPLI[0];
+  const f = FONDS_APPLI.find((x) => x[1] === choix.fond) || FONDS_APPLI[0];
+  const r = document.documentElement.style;
+  r.setProperty("--principal", c[1]);
+  r.setProperty("--principal-pale", c[2]);
+  r.setProperty("--fond", f[1]);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", f[1]);
+  return { principal: c[1], fond: f[1] };
+}
+appliquerCouleurs();
+
+function formCouleurs() {
+  const actuel = appliquerCouleurs();
+  const html = `
+    <div class="champ"><span>Couleur principale</span><div class="couleurs couleurs-appli">
+      ${COULEURS_APPLI.map(([nom, c]) => `<label title="${nom}"><input type="radio" name="principal" value="${c}" ${c === actuel.principal ? "checked" : ""}><span style="background:${c}"></span><em>${nom}</em></label>`).join("")}
+    </div></div>
+    <div class="champ"><span>Fond</span><div class="couleurs couleurs-appli">
+      ${FONDS_APPLI.map(([nom, c]) => `<label title="${nom}"><input type="radio" name="fond" value="${c}" ${c === actuel.fond ? "checked" : ""}><span style="background:${c}"></span><em>${nom}</em></label>`).join("")}
+    </div></div>
+    <div class="carte apercu-couleurs">
+      <button type="button" class="btn-principal" tabindex="-1">Bouton principal</button>
+      <div class="deux-boutons" style="margin:10px 0 0"><span class="btn-secondaire">Secondaire</span><span class="chip" style="align-self:center">Étiquette</span></div>
+    </div>
+    <p class="aide">Le choix se fait sur chaque téléphone : chacun peut avoir ses couleurs.</p>
+    <button type="button" class="btn-secondaire" data-role="defaut" style="margin-top:12px">Remettre les couleurs de départ</button>`;
+  ouvrirFeuille("Couleurs de l'appli", html, (f) => {
+    f.addEventListener("change", () => {
+      const principal = ($('input[name="principal"]:checked', f) || {}).value;
+      const fond = ($('input[name="fond"]:checked', f) || {}).value;
+      localStorage.setItem("marilou-couleurs", JSON.stringify({ principal, fond }));
+      appliquerCouleurs();
+    });
+    $('[data-role="defaut"]', f).addEventListener("click", () => {
+      localStorage.removeItem("marilou-couleurs");
+      appliquerCouleurs();
+      formCouleurs();
+    });
+  });
 }
 
 // Mode démo : contenu de la version 4
@@ -1235,6 +1302,7 @@ Object.assign(ACTIONS, {
 
   // Idées
   "nouvelle-idee": () => formIdee(null),
+  couleurs: () => formCouleurs(),
   "filtre-idees": (el) => { S.filtreIdees = el.dataset.filtre; afficher(); },
   idee: (el) => ficheIdee(el.dataset.id),
 
