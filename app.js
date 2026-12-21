@@ -28,7 +28,12 @@ const DOMAINES = [
 
 // Qui a validé un niveau (compétences, sourates, duaa)
 const VALIDEURS = ["Papa", "Maman", "Maîtresse Hafida"];
-function dernierValideur() { return localStorage.getItem("marilou-valide-par") || ""; }
+function dernierValideur() {
+  // le dernier choix fait sur ce téléphone, sinon la personne connectée (ex. prénom « Hafida »)
+  const p = (S.prenom || "").toLowerCase().trim();
+  return localStorage.getItem("marilou-valide-par")
+    || (p && VALIDEURS.find((v) => v.toLowerCase() === p || v.toLowerCase().endsWith(" " + p))) || "";
+}
 function htmlValidePar(valeur) {
   const v = valeur || dernierValideur();
   return `<label class="champ valide-par"><span>Validé par</span><select name="valide_par" data-role="valide-par">
