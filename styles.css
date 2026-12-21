@@ -667,3 +667,16 @@ body.avec-lecteur .toast { bottom: calc(140px + var(--bas)); }
 .apercu-couleurs { margin: 4px 0 10px; background: var(--fond); box-shadow: inset 0 0 0 1px var(--ligne); }
 .couleurs-appli label { position: relative; }
 .couleurs-appli input { top: 0; left: 0; }
+
+/* ---------- Illustrations 3D (version 8) ---------- */
+img.illu { object-fit: contain; display: block; }
+img.emoji-mot.illu { width: 64px; height: 64px; }
+.image-mot.grande img.emoji-mot.illu { width: 128px; height: 128px; }
+.rev-carte .image-mot.grande img.emoji-mot.illu { width: 140px; height: 140px; }
+.rev-fin img.emoji-mot.illu { width: 72px; height: 72px; margin: 0 auto; }
+.tuile-theme img.emoji.illu { width: 40px; height: 40px; }
+.champ-emoji { display: flex; align-items: center; gap: 12px; }
+.champ-emoji input { flex: 1; }
+.apercu-emoji { flex: none; width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; }
+.apercu-emoji img.emoji-mot.illu { width: 52px; height: 52px; }
+.apercu-emoji .emoji-mot { font-size: 2.2rem; }

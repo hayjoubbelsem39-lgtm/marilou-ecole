@@ -29,10 +29,25 @@ function enregistrementDuMotImage(m) {
   return S.audios.find((a) => a.ref_type === "mot" && a.ref_id === m.id);
 }
 
-// Image du mot : la photo si elle existe, sinon l'emoji
+// Illustration 3D d'un emoji (images/vocab), ou null si on n'en a pas
+function illustration(emoji) {
+  if (!emoji || !window.ILLUSTRATIONS) return null;
+  const code = [...String(emoji).trim()].filter((c) => c !== "\ufe0f").map((c) => c.codePointAt(0).toString(16)).join("-");
+  return window.ILLUSTRATIONS.has(code) ? "images/vocab/" + code + ".webp" : null;
+}
+
+// Un emoji affiché en illustration si possible, sinon tel quel
+function htmlEmoji(emoji, classe = "emoji-mot") {
+  const src = illustration(emoji);
+  return src
+    ? `<img class="${classe} illu" src="${src}" alt="" loading="lazy">`
+    : `<span class="${classe}">${esc(emoji || "🖼️")}</span>`;
+}
+
+// Image du mot : la photo si elle existe, sinon l'illustration de l'emoji
 function imageMot(m) {
   if (m.photo && S.photos[m.photo]) return `<img src="${esc(S.photos[m.photo])}" alt="">`;
-  return `<span class="emoji-mot">${esc(m.image || "🖼️")}</span>`;
+  return htmlEmoji(m.image);
 }
 
 // Fait entendre le mot : votre enregistrement s'il existe, sinon la voix du téléphone
@@ -75,7 +90,7 @@ function htmlVocabEnImages() {
         const c = compterStatuts(mots);
         const n = mots.length || 1;
         return `<button type="button" class="tuile-theme" data-action="theme-vocab" data-id="${esc(t.id)}">
-          <span class="emoji">${esc(t.emoji || "📚")}</span>
+          ${htmlEmoji(t.emoji || "📚", "emoji")}
           <span class="nom">${esc(t.nom)}</span>
           <span class="barre-progres"><i style="width:${(c.retenu / n) * 100}%;background:var(--acquis)"></i><i style="width:${(c.vu / n) * 100}%;background:var(--confirmer)"></i></span>
           <span class="sous">${c.retenu}/${mots.length} retenu${c.retenu > 1 ? "s" : ""}</span>
@@ -188,7 +203,9 @@ function formMot(m, themeId) {
       <input name="ar" class="ar saisie-ar" dir="rtl" lang="ar" required value="${esc(x.ar)}" placeholder="تُفَّاحَة"></label>
     <p class="aide" style="margin:-6px 0 14px">Astuce : sur le clavier arabe, un appui long sur une lettre propose les voyelles (ـَ ـِ ـُ ـْ ـّ).</p>
     <label class="champ"><span>Traduction</span><input name="fr" value="${esc(x.fr)}" placeholder="Ex. : pomme"></label>
-    <label class="champ"><span>Image : un emoji</span><input name="image" class="saisie-emoji" value="${esc(x.image)}" placeholder="🍎" maxlength="16"></label>
+    <label class="champ"><span>Image : choisissez un emoji, il devient une illustration</span>
+      <div class="champ-emoji"><input name="image" class="saisie-emoji" value="${esc(x.image)}" placeholder="🍎" maxlength="16">
+      <span class="apercu-emoji" data-role="apercu-emoji">${x.image ? htmlEmoji(x.image) : ""}</span></div></label>
     <div class="champ"><span>Ou une photo (elle remplace l'emoji)</span><div class="photos" data-role="photo"></div></div>
     <label class="champ"><span>Thème</span><select name="theme_id">
       ${themesVocabTries().map((t) => `<option value="${esc(t.id)}" ${t.id === x.theme_id ? "selected" : ""}>${esc(t.emoji)} ${esc(t.nom)}</option>`).join("")}
@@ -199,6 +216,9 @@ function formMot(m, themeId) {
 
   ouvrirFeuille(neuf ? "Nouveau mot" : "Modifier le mot", html, (f) => {
     const form = $("form", f);
+    form.image.addEventListener("input", () => {
+      $('[data-role="apercu-emoji"]', f).innerHTML = form.image.value.trim() ? htmlEmoji(form.image.value.trim()) : "";
+    });
     const zone = $('[data-role="photo"]', f);
     const photo = { chemin: x.photo || null, blob: null, url: null };
 
@@ -366,7 +386,7 @@ function revision(themeId) {
     if (i >= serie.length) {
       zone.innerHTML = `
         <div class="rev-fin">
-          <div class="emoji-mot">${trouves.length >= serie.length * 0.7 ? "🎉" : "🌱"}</div>
+          ${htmlEmoji(trouves.length >= serie.length * 0.7 ? "🎉" : "🌱")}
           <div class="rev-score">${trouves.length} sur ${serie.length}</div>
           <p class="aide">${trouves.length === serie.length ? "Tout trouvé, bravo Marilou !" : "Mots à revoir :"}</p>
           ${aRevoir.length ? `<div class="rev-a-revoir">${aRevoir.map((m) => `<span><span class="ar" lang="ar" dir="rtl">${esc(m.ar)}</span> ${esc(m.image || "")}</span>`).join("")}</div>` : ""}

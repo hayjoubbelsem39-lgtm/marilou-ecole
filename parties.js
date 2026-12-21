@@ -1222,7 +1222,7 @@ VUES.plus = () => {
       <button type="button" data-action="couleurs">🎨 Couleurs de l'appli</button>
       <button type="button" data-action="prenom">👤 Mon prénom${S.prenom ? " : " + esc(S.prenom) : ""}</button>
       ${MODE_DEMO ? "" : `<button type="button" data-action="deconnexion">🚪 Se déconnecter</button>`}
-      <div class="petit">Marilou École · version 7${MODE_DEMO ? " · mode démo" : ""}</div>
+      <div class="petit">Marilou École · version 8${MODE_DEMO ? " · mode démo" : ""}</div>
     </div>`;
 };
 

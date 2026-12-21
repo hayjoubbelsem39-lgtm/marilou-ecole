@@ -82,6 +82,7 @@ accès à rien.
 | `parties.js` | emploi du temps, idées, arabe, Coran et duaa, audio |
 | `vocabulaire.js` | vocabulaire arabe en images, révision |
 | `donnees.js` | données de départ : sourates, duaa, semaine type |
+| `illustrations.js`, `images/vocab/` | illustrations 3D du vocabulaire (Fluent Emoji de Microsoft, licence MIT) |
 | `donnees-vocab.js` | vocabulaire de départ : 11 thèmes de 20 mots |
 | `donnees-contenu.js` | idées d'activités, compétences de fin de moyenne section, histoires et comptines |
 | `supabase/schema.sql` | création de la base de données et bilan de départ |
