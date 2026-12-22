@@ -195,6 +195,16 @@ function ficheMot(id, options = {}) {
 // =====================================================================
 //  Formulaire : ajouter / modifier un mot
 // =====================================================================
+// Liens de recherche d'images libres pour un mot (s'ouvrent dans le navigateur).
+function liensChercherImage(mot) {
+  const q = encodeURIComponent((mot || "").trim());
+  if (!q) return "🔎 Écrivez la traduction pour chercher une image.";
+  return `🔎 Trouver une image : <a href="https://pixabay.com/fr/illustrations/search/${q}/" target="_blank" rel="noopener">Dessins (Pixabay)</a>
+    · <a href="https://pixabay.com/fr/photos/search/${q}/" target="_blank" rel="noopener">Photos (Pixabay)</a>
+    · <a href="https://www.pexels.com/fr-fr/chercher/${q}/" target="_blank" rel="noopener">Pexels</a><br>
+    Enregistrez l'image dans le téléphone, puis revenez ici et touchez 📷.`;
+}
+
 function formMot(m, themeId) {
   const neuf = !m;
   const x = m || { ar: "", fr: "", image: "", photo: null, theme_id: themeId, statut: "nouveau" };
@@ -206,7 +216,8 @@ function formMot(m, themeId) {
     <label class="champ"><span>Image : choisissez un emoji, il devient une illustration</span>
       <div class="champ-emoji"><input name="image" class="saisie-emoji" value="${esc(x.image)}" placeholder="🍎" maxlength="16">
       <span class="apercu-emoji" data-role="apercu-emoji">${x.image ? htmlEmoji(x.image) : ""}</span></div></label>
-    <div class="champ"><span>Ou une photo (elle remplace l'emoji)</span><div class="photos" data-role="photo"></div></div>
+    <div class="champ"><span>Ou une photo (elle remplace l'emoji)</span><div class="photos" data-role="photo"></div>
+      <p class="aide chercher-image" data-role="chercher-image">${liensChercherImage(x.fr)}</p></div>
     <label class="champ"><span>Thème</span><select name="theme_id">
       ${themesVocabTries().map((t) => `<option value="${esc(t.id)}" ${t.id === x.theme_id ? "selected" : ""}>${esc(t.emoji)} ${esc(t.nom)}</option>`).join("")}
     </select></label>
@@ -218,6 +229,9 @@ function formMot(m, themeId) {
     const form = $("form", f);
     form.image.addEventListener("input", () => {
       $('[data-role="apercu-emoji"]', f).innerHTML = form.image.value.trim() ? htmlEmoji(form.image.value.trim()) : "";
+    });
+    form.fr.addEventListener("input", () => {
+      $('[data-role="chercher-image"]', f).innerHTML = liensChercherImage(form.fr.value);
     });
     const zone = $('[data-role="photo"]', f);
     const photo = { chemin: x.photo || null, blob: null, url: null };
