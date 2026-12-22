@@ -45,8 +45,20 @@ function htmlEmoji(emoji, classe = "emoji-mot") {
 }
 
 // Image du mot : la photo si elle existe, sinon l'illustration de l'emoji
+// Clé d'un mot pour retrouver sa photo libre (Wikimedia Commons) : traduction sans accents
+function cleMot(fr) {
+  return (fr || "").toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+}
+function photoBanque(m) {
+  const f = window.PHOTOS_VOCAB && window.PHOTOS_VOCAB[cleMot(m.fr)];
+  return f ? "images/vocab-photos/" + f + ".webp" : null;
+}
+
+// Votre photo d'abord, puis la photo libre, sinon l'illustration
 function imageMot(m) {
   if (m.photo && S.photos[m.photo]) return `<img src="${esc(S.photos[m.photo])}" alt="">`;
+  const banque = photoBanque(m);
+  if (banque) return `<img src="${esc(banque)}" alt="" loading="lazy">`;
   return htmlEmoji(m.image);
 }
 
@@ -216,7 +228,7 @@ function formMot(m, themeId) {
     <label class="champ"><span>Image : choisissez un emoji, il devient une illustration</span>
       <div class="champ-emoji"><input name="image" class="saisie-emoji" value="${esc(x.image)}" placeholder="🍎" maxlength="16">
       <span class="apercu-emoji" data-role="apercu-emoji">${x.image ? htmlEmoji(x.image) : ""}</span></div></label>
-    <div class="champ"><span>Ou une photo (elle remplace l'emoji)</span><div class="photos" data-role="photo"></div>
+    <div class="champ"><span>Ou une photo (elle remplace l'emoji${photoBanque(x) ? " et la photo de Wikimédia" : ""})</span><div class="photos" data-role="photo"></div>
       <p class="aide chercher-image" data-role="chercher-image">${liensChercherImage(x.fr)}</p></div>
     <label class="champ"><span>Thème</span><select name="theme_id">
       ${themesVocabTries().map((t) => `<option value="${esc(t.id)}" ${t.id === x.theme_id ? "selected" : ""}>${esc(t.emoji)} ${esc(t.nom)}</option>`).join("")}
