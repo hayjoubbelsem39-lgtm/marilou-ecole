@@ -97,18 +97,37 @@ function majLecteur() {
 }
 
 // Voix automatique du téléphone, en arabe
+// Voix du téléphone en arabe. Plusieurs précautions pour Chrome sur Android,
+// qui peut « avaler » une phrase dite juste après une autre ou rester bloqué.
+let PAROLE = null;   // garde la phrase en mémoire (sinon Chrome peut la couper)
+function voixArabe() {
+  return speechSynthesis.getVoices().find((v) => v.lang && v.lang.toLowerCase().startsWith("ar")) || null;
+}
 function direArabe(texte) {
   if (!("speechSynthesis" in window)) { toast("Ce téléphone ne sait pas lire à voix haute."); return; }
   if (LECTEUR.audio && !LECTEUR.audio.paused) LECTEUR.audio.pause();
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(texte);
-  u.lang = "ar-SA";
-  u.rate = 0.8;
-  const voix = speechSynthesis.getVoices().find((v) => v.lang && v.lang.toLowerCase().startsWith("ar"));
-  if (voix) u.voice = voix;
-  speechSynthesis.speak(u);
+  const occupe = speechSynthesis.speaking || speechSynthesis.pending;
+  if (occupe) speechSynthesis.cancel();
+  const parler = () => {
+    const u = new SpeechSynthesisUtterance(texte);
+    u.lang = "ar-SA";
+    u.rate = 0.8;
+    const voix = voixArabe();
+    if (voix) { u.voice = voix; u.lang = voix.lang; }
+    u.onerror = (e) => {
+      if (e.error === "interrupted" || e.error === "canceled") return;
+      toast(voixArabe() ? "Le son n'a pas marché, touche encore." : "Pas de voix arabe sur ce téléphone : installe-la dans les réglages (synthèse vocale).");
+    };
+    PAROLE = u;
+    speechSynthesis.resume();          // débloque Chrome s'il est resté en pause
+    speechSynthesis.speak(u);
+  };
+  if (occupe) setTimeout(parler, 120); else parler();
 }
-if ("speechSynthesis" in window) speechSynthesis.getVoices(); // prépare la liste des voix
+if ("speechSynthesis" in window) {
+  speechSynthesis.getVoices();       // prépare la liste des voix
+  speechSynthesis.addEventListener && speechSynthesis.addEventListener("voiceschanged", () => speechSynthesis.getVoices());
+}
 
 // Format d'enregistrement accepté par le téléphone (m4a de préférence : lisible partout)
 function formatEnregistrement() {
@@ -1224,7 +1243,7 @@ VUES.plus = () => {
       <button type="button" data-action="couleurs">🎨 Couleurs de l'appli</button>
       <button type="button" data-action="prenom">👤 Mon prénom${S.prenom ? " : " + esc(S.prenom) : ""}</button>
       ${MODE_DEMO ? "" : `<button type="button" data-action="deconnexion">🚪 Se déconnecter</button>`}
-      <div class="petit">Mariam École · version 11${MODE_DEMO ? " · mode démo" : ""}</div>
+      <div class="petit">Mariam École · version 11.1${MODE_DEMO ? " · mode démo" : ""}</div>
       <div class="petit"><a href="images/vocab-photos/credits.html" target="_blank" rel="noopener">Crédits des photos</a></div>
     </div>`;
 };
