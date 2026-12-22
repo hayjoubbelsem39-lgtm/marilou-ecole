@@ -1,5 +1,5 @@
 // =====================================================================
-//  MARILOU ÉCOLE : les parties de la version 2
+//  MARIAM ÉCOLE : les parties de la version 2
 //  Emploi du temps, boîte à idées, arabe, Coran et duaa, audio.
 //  (Le socle, le calendrier, le journal et les compétences sont dans app.js.)
 // =====================================================================
@@ -605,7 +605,7 @@ VUES.emploi = () => {
       </button>`).join("")}</section>`;
   }).join("");
   return `
-    <p class="intro">La semaine type de Marilou. Ces séances s'affichent toutes seules chaque semaine dans le calendrier. Pour annuler une séance, touchez-la dans le calendrier.</p>
+    <p class="intro">La semaine type de Mariam. Ces séances s'affichent toutes seules chaque semaine dans le calendrier. Pour annuler une séance, touchez-la dans le calendrier.</p>
     ${jours || `<div class="vide"><div class="grand">🗓️</div>Aucune activité régulière pour l'instant.</div>`}
     <button type="button" class="btn-principal" data-action="nouveau-creneau">＋ Ajouter une activité régulière</button>`;
 };
@@ -904,7 +904,7 @@ function ficheVocabulaire(id) {
         await db.modifier("vocabulaire", v.id, { statut: r.value });
         await recharger("vocabulaire");
         afficher();
-        toast(r.value === "retenu" ? "Bravo Marilou ! 🎉" : "Enregistré ✓");
+        (r.value === "retenu") ? feterReussite() : toast("Enregistré ✓");
       } catch (e) { erreur(e); }
     }));
     f.addEventListener("click", (ev) => {
@@ -1074,7 +1074,7 @@ function brancherNiveau(f, table, element, rouvrir) {
       await recharger(table === "sourates" ? "sourates" : "duaa");
       afficher();
       rouvrir();
-      toast(niveau === "acquis" ? "Bravo Marilou ! 🎉" : "Enregistré ✓");
+      (niveau === "acquis") ? feterReussite() : toast("Enregistré ✓");
     } catch (e) { erreur(e); }
   }));
 }
@@ -1101,7 +1101,7 @@ function ficheSourate(id) {
     ${htmlChoixNiveau(s.niveau)}
     <div class="titre-section">Ses récitations</div>
     ${htmlRecitations("sourate", s.id)}
-    <button type="button" class="btn-secondaire" data-role="enregistrer">🎙️ Enregistrer Marilou</button>`;
+    <button type="button" class="btn-secondaire" data-role="enregistrer">🎙️ Enregistrer Mariam</button>`;
   ouvrirFeuille(s.nom, html, (f) => {
     brancherNiveau(f, "sourates", s, () => ficheSourate(s.id));
     $('[data-role="boucle"]', f).addEventListener("click", () => {
@@ -1111,7 +1111,7 @@ function ficheSourate(id) {
       ficheSourate(s.id);
     });
     $('[data-role="enregistrer"]', f).addEventListener("click", () => formEnregistrement({
-      titre: "Marilou récite " + s.nom, categorie: "recitation", ref_type: "sourate", ref_id: String(s.id),
+      titre: "Mariam récite " + s.nom, categorie: "recitation", ref_type: "sourate", ref_id: String(s.id),
       champs: false, apres: () => ficheSourate(s.id),
     }));
     majLecteur();
@@ -1137,7 +1137,7 @@ function ficheDuaa(id) {
     ${htmlChoixNiveau(d.niveau)}
     <div class="titre-section">Ses récitations</div>
     ${htmlRecitations("duaa", d.id)}
-    <button type="button" class="btn-secondaire" data-role="enregistrer">🎙️ Enregistrer Marilou</button>
+    <button type="button" class="btn-secondaire" data-role="enregistrer">🎙️ Enregistrer Mariam</button>
     <details class="modifier"><summary>Modifier ou supprimer la duaa</summary>
       <div data-role="edition"></div>
     </details>`;
@@ -1149,7 +1149,7 @@ function ficheDuaa(id) {
       champs: false, remplacer: true, apres: () => ficheDuaa(d.id),
     }));
     $('[data-role="enregistrer"]', f).addEventListener("click", () => formEnregistrement({
-      titre: "Marilou récite : " + d.titre.toLowerCase(), categorie: "recitation", ref_type: "duaa", ref_id: d.id,
+      titre: "Mariam récite : " + d.titre.toLowerCase(), categorie: "recitation", ref_type: "duaa", ref_id: d.id,
       champs: false, apres: () => ficheDuaa(d.id),
     }));
     $('[data-role="edition"]', f).innerHTML = htmlFormDuaa(d);
@@ -1222,7 +1222,7 @@ VUES.plus = () => {
       <button type="button" data-action="couleurs">🎨 Couleurs de l'appli</button>
       <button type="button" data-action="prenom">👤 Mon prénom${S.prenom ? " : " + esc(S.prenom) : ""}</button>
       ${MODE_DEMO ? "" : `<button type="button" data-action="deconnexion">🚪 Se déconnecter</button>`}
-      <div class="petit">Marilou École · version 9${MODE_DEMO ? " · mode démo" : ""}</div>
+      <div class="petit">Mariam École · version 10${MODE_DEMO ? " · mode démo" : ""}</div>
       <div class="petit"><a href="images/vocab-photos/credits.html" target="_blank" rel="noopener">Crédits des photos</a></div>
     </div>`;
 };

@@ -9,7 +9,7 @@ const { IDEES_DEPART, COMPETENCES_MS, TEXTES_DEPART } = global.window;
 const q = (v) => (v === null || v === undefined ? "null" : "'" + String(v).replace(/'/g, "''") + "'");
 
 const debut = `-- =====================================================================
---  MARILOU ÉCOLE : version 4
+--  MARIAM ÉCOLE : version 4
 --  Idées d'activités, compétences de fin de moyenne section,
 --  histoires et comptines à lire.
 -- =====================================================================

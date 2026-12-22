@@ -201,7 +201,7 @@ window.COMPETENCES_MS = [
 // ---------------------------------------------------------------------
 //  HISTOIRES ET COMPTINES À LIRE : [catégorie, titre, texte]
 //  Comptines françaises : chansons traditionnelles (domaine public).
-//  Comptines arabes et histoires : écrites pour Marilou.
+//  Comptines arabes et histoires : écrites pour Mariam.
 // ---------------------------------------------------------------------
 window.TEXTES_DEPART = [
   // ----- Comptines françaises traditionnelles -----
@@ -262,7 +262,7 @@ La rivière au bord de l'eau.
 Le bateau a chaviré,
 Et les enfants sont tombés… dans l'eau !`],
 
-  // ----- Comptines en arabe (écrites pour Marilou) -----
+  // ----- Comptines en arabe (écrites pour Mariam) -----
   ["comptine", "أَصَابِعِي : mes doigts (pour compter)",
 `وَاحِد، اِثْنَان، ثَلَاثَة،
 أَصَابِعِي تَلْعَبُ بِفَرَح.
@@ -303,7 +303,7 @@ Et les enfants sont tombés… dans l'eau !`],
 
 — J'ai une petite chatte, elle dit miaou miaou, elle boit du lait et dort dans le lit.`],
 
-  // ----- Histoires (écrites pour Marilou) -----
+  // ----- Histoires (écrites pour Mariam) -----
   ["histoire", "La petite graine",
 `Il était une fois une toute petite graine, cachée sous la terre. Il faisait noir et elle avait un peu froid.
 
@@ -378,20 +378,20 @@ Adam sourit de toutes ses dents. Ils s'assirent sous l'olivier et mangèrent ens
 Et c'est vrai : Nour sentit son cœur tout chaud, comme s'il avait grandi.
 
 Et toi, qu'est-ce que tu aimes partager ?`],
-  ["histoire", "La journée de Marilou",
-`Le matin, quand le soleil se lève, Marilou ouvre les yeux. Elle dit sa duaa du réveil et s'étire comme un chat.
+  ["histoire", "La journée de Mariam",
+`Le matin, quand le soleil se lève, Mariam ouvre les yeux. Elle dit sa duaa du réveil et s'étire comme un chat.
 
 Elle se lave les mains et le visage, s'habille toute seule et prend son petit déjeuner : du pain, du miel et un verre de lait.
 
-Le lundi et le jeudi, Marilou va à son atelier. Elle apprend de nouveaux mots en arabe et elle joue avec les lettres.
+Le lundi et le jeudi, Mariam va à son atelier. Elle apprend de nouveaux mots en arabe et elle joue avec les lettres.
 
 À midi, elle aide à mettre la table : une assiette, une cuillère, une fourchette, un verre.
 
 L'après-midi, elle peint, elle découpe, elle compte les fleurs du jardin.
 
-Le mercredi et le vendredi, Marilou met ses chaussons et va au ballet. Elle danse, elle tourne, elle saute comme un papillon !
+Le mercredi et le vendredi, Mariam met ses chaussons et va au ballet. Elle danse, elle tourne, elle saute comme un papillon !
 
-Le soir, quand la lune arrive, Marilou prend son bain, met son pyjama, écoute une histoire… et s'endort.
+Le soir, quand la lune arrive, Mariam prend son bain, met son pyjama, écoute une histoire… et s'endort.
 
-Bonne nuit, Marilou !`],
+Bonne nuit, Mariam !`],
 ];

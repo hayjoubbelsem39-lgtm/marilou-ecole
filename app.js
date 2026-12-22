@@ -1,6 +1,6 @@
 // =====================================================================
-//  MARILOU ÉCOLE
-//  Suivi de l'instruction de Marilou.
+//  MARIAM ÉCOLE
+//  Suivi de l'instruction de Mariam.
 //  Ce fichier : le socle (stockage, navigation), le calendrier, le journal
 //  et les compétences. Les autres parties sont dans parties.js.
 // =====================================================================
@@ -385,7 +385,7 @@ function afficherAppli() {
     <header class="entete">
       <button type="button" class="btn-icone retour" data-action="vue" data-vue="plus" aria-label="Retour" hidden>‹</button>
       <div class="entete-titres">
-        <div class="marque">Marilou École</div>
+        <div class="marque">Mariam École</div>
         <h1 id="titre-vue"></h1>
       </div>
     </header>
@@ -522,7 +522,7 @@ function vueJournal() {
     b.date.localeCompare(a.date) || String(b.created_at || "").localeCompare(String(a.created_at || "")));
   let html = `<button type="button" class="btn-principal" data-action="nouvelle-entree">＋ Nouvelle entrée</button>`;
   if (!entrees.length) {
-    return html + `<div class="vide"><div class="grand">📓</div>Le journal est vide.<br>Notez ici ce que Marilou a fait, avec des photos.</div>`;
+    return html + `<div class="vide"><div class="grand">📓</div>Le journal est vide.<br>Notez ici ce que Mariam a fait, avec des photos.</div>`;
   }
   let dateCourante = "";
   entrees.forEach((e) => {
@@ -1078,7 +1078,7 @@ function ficheCompetence(id) {
       ev.preventDefault();
       const note = formNiv.note.value.trim();
       if (choisi === c.niveau && !note) { fermerFeuille(); return; }
-      if (!choisi) { toast("Choisis d'abord un niveau."); return; }
+      if (!choisi) { ("Choisis d'abord un niveau."); return; }
       const validePar = formNiv.valide_par.value;
       retenirValideur(validePar);
       pendant($('button[type="submit"]', formNiv), "Enregistrement…", async () => {
@@ -1087,7 +1087,7 @@ function ficheCompetence(id) {
         await recharger("competences", "historique");
         fermerFeuille();
         afficher();
-        toast(choisi === "acquis" && c.niveau !== "acquis" ? "Bravo Marilou ! 🎉" : "Enregistré ✓");
+        (choisi === "acquis" && c.niveau !== "acquis") ? feterReussite() : toast("Enregistré ✓");
       });
     });
 
@@ -1148,7 +1148,7 @@ function demanderPrenom(obligatoire) {
 function ecranConnexion(message) {
   $("#app").innerHTML = `<div class="connexion">
     <img src="icones/icone-192.png" alt="">
-    <h1>Marilou École</h1>
+    <h1>Mariam École</h1>
     <p class="sous">Connecte-toi pour accéder au suivi.</p>
     <form>
       ${message ? `<div class="erreur">${esc(message)}</div>` : ""}

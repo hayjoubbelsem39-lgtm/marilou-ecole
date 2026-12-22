@@ -9,7 +9,7 @@ const { SOURATES, SOURATES_CONNUES, DUAA, CRENEAUX_DEPART } = global.window;
 const q = (v) => (v === null || v === undefined ? "null" : "'" + String(v).replace(/'/g, "''") + "'");
 
 const tables = `-- =====================================================================
---  MARILOU ÉCOLE : version 2
+--  MARIAM ÉCOLE : version 2
 --  Emploi du temps, boîte à idées, arabe, Coran et duaa, audio.
 -- =====================================================================
 --  À copier-coller en entier dans Supabase :

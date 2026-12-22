@@ -1,5 +1,5 @@
 /* =====================================================
-   MARILOU ÉCOLE : styles
+   MARIAM ÉCOLE : styles
    ===================================================== */
 
 /* Écriture arabe soignée (police Amiri, licence OFL), pour bien voir les harakat */
@@ -682,3 +682,23 @@ img.emoji-mot.illu { width: 64px; height: 64px; }
 .apercu-emoji .emoji-mot { font-size: 2.2rem; }
 .chercher-image { margin-top: 8px; line-height: 1.6; }
 .chercher-image a { color: var(--principal); font-weight: 600; }
+
+/* ---------- Fête : feu d'artifice quand c'est acquis ---------- */
+.fete { position: fixed; inset: 0; z-index: 1000; background: radial-gradient(circle at 50% 40%, rgba(45,22,90,.96), rgba(6,6,28,.99));
+  display: flex; align-items: center; justify-content: center; animation: fete-entree .35s ease-out; cursor: pointer; }
+.fete.sortie { animation: fete-sortie .45s ease-in forwards; }
+.fete canvas { position: absolute; inset: 0; }
+.fete-texte { position: relative; text-align: center; color: #fff; padding: 0 20px; pointer-events: none; }
+.fete-etoiles { font-size: 2.6rem; animation: fete-tourne 1.6s ease-in-out infinite alternate; }
+.fete-bravo { font-size: clamp(2.2rem, 11.5vw, 4.4rem); font-weight: 800; line-height: 1.1; margin: 10px 0;
+  background: linear-gradient(90deg, #ffd166, #ff4d6d, #b388ff, #4cc9f0, #06d6a0, #ffd166); background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 18px rgba(255,209,102,.45));
+  animation: fete-pop .8s cubic-bezier(.2,1.6,.4,1) both, fete-arcenciel 2.5s linear infinite; }
+.fete-sous { font-size: 1.3rem; font-weight: 600; opacity: 0; animation: fete-apparait .5s .6s ease-out forwards; }
+@keyframes fete-entree { from { opacity: 0; } }
+@keyframes fete-sortie { to { opacity: 0; } }
+@keyframes fete-pop { 0% { transform: scale(.2) rotate(-8deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+@keyframes fete-arcenciel { to { background-position: 300% 0; } }
+@keyframes fete-tourne { from { transform: rotate(-8deg) scale(1); } to { transform: rotate(8deg) scale(1.15); } }
+@keyframes fete-apparait { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }

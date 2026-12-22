@@ -1,5 +1,5 @@
 // =====================================================================
-//  MARILOU ÉCOLE : vocabulaire arabe en images (version 3)
+//  MARIAM ÉCOLE : vocabulaire arabe en images (version 3)
 //  Thèmes de 20 mots : image, mot avec harakat, traduction, audio,
 //  suivi (pas encore vu / vu / retenu) et mode révision.
 // =====================================================================
@@ -165,7 +165,7 @@ function ficheMot(id, options = {}) {
       <button type="button" class="btn-rond" data-role="aller" data-id="${i < mots.length - 1 ? mots[i + 1].id : ""}" ${i < mots.length - 1 ? "" : "disabled"} aria-label="Mot suivant">›</button>
     </div>
     <p class="aide" style="text-align:center;margin-bottom:16px">${enr ? "🟢 On entend votre enregistrement." : "On entend la voix du téléphone. Vous pouvez enregistrer la vôtre."}</p>
-    <div class="champ"><span>Où en est Marilou ?</span><div class="segments">
+    <div class="champ"><span>Où en est Mariam ?</span><div class="segments">
       ${ORDRE_STATUTS.map((s) => `<label><input type="radio" name="statut" value="${s}" ${m.statut === s ? "checked" : ""}><span>${STATUTS_MOT[s].label}</span></label>`).join("")}
     </div></div>
     <div class="deux-boutons">
@@ -197,7 +197,7 @@ function ficheMot(id, options = {}) {
         await changerStatutMot(m, r.value);
         await recharger("mots");
         afficher();
-        toast(r.value === "retenu" ? "Bravo Marilou ! 🎉" : "Enregistré ✓");
+        (r.value === "retenu") ? feterReussite() : toast("Enregistré ✓");
       } catch (e) { erreur(e); }
     }));
   });
@@ -379,7 +379,7 @@ function formThemeVocab(t) {
 }
 
 // =====================================================================
-//  Révision : l'image, Marilou dit le mot, on montre la réponse
+//  Révision : l'image, Mariam dit le mot, on montre la réponse
 // =====================================================================
 function melanger(liste) {
   const l = liste.slice();
@@ -410,11 +410,12 @@ function revision(themeId) {
 
   function dessiner() {
     if (i >= serie.length) {
+      if (serie.length && trouves.length === serie.length) feterReussite();
       zone.innerHTML = `
         <div class="rev-fin">
           ${htmlEmoji(trouves.length >= serie.length * 0.7 ? "🎉" : "🌱")}
           <div class="rev-score">${trouves.length} sur ${serie.length}</div>
-          <p class="aide">${trouves.length === serie.length ? "Tout trouvé, bravo Marilou !" : "Mots à revoir :"}</p>
+          <p class="aide">${trouves.length === serie.length ? "Tout trouvé, bravo Mariam !" : "Mots à revoir :"}</p>
           ${aRevoir.length ? `<div class="rev-a-revoir">${aRevoir.map((m) => `<span><span class="ar" lang="ar" dir="rtl">${esc(m.ar)}</span> ${esc(m.image || "")}</span>`).join("")}</div>` : ""}
         </div>
         <div class="deux-boutons">

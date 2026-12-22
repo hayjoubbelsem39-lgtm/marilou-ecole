@@ -9,7 +9,7 @@ const { VOCAB_DEPART } = global.window;
 const q = (v) => (v === null || v === undefined ? "null" : "'" + String(v).replace(/'/g, "''") + "'");
 
 const tables = `-- =====================================================================
---  MARILOU ÉCOLE : version 3
+--  MARIAM ÉCOLE : version 3
 --  Vocabulaire arabe en images, par thème.
 -- =====================================================================
 --  À copier-coller en entier dans Supabase :

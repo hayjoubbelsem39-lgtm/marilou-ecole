@@ -1,7 +1,7 @@
 {
-  "name": "Marilou École",
-  "short_name": "Marilou École",
-  "description": "Suivi de l'instruction de Marilou : calendrier, journal et compétences",
+  "name": "Mariam École",
+  "short_name": "Mariam École",
+  "description": "Suivi de l'instruction de Mariam : calendrier, journal et compétences",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

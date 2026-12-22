@@ -1,13 +1,13 @@
-# Marilou École
+# Mariam École
 
-Appli de suivi de l'instruction en famille de Marilou, à installer sur l'écran d'accueil
+Appli de suivi de l'instruction en famille de Mariam, à installer sur l'écran d'accueil
 (iPhone et Android).
 
 - 📅 **Calendrier** : activités prévues, séances de l'emploi du temps et thèmes (environ un toutes les 2 semaines) ;
 - 📓 **Journal** : ce qu'elle a fait au jour le jour, avec photos ;
 - ✅ **Compétences** : 3 niveaux (En cours / À confirmer / Acquis), avec l'historique de ses progrès ;
 - 📖 **Coran et duaa** : Al-Fatiha + Juz' 'Amma (récitations de Mishary Al-Afasy, lecture en boucle),
-  duaa du quotidien, niveaux, enregistrements de Marilou ;
+  duaa du quotidien, niveaux, enregistrements de Mariam ;
 - 🗓️ **Emploi du temps** : la semaine type (ballet, ateliers…), affichée automatiquement dans le
   calendrier ; une séance peut être annulée pour un jour précis ;
 - 💡 **Boîte à idées** : idées d'activités avec photos, à planifier dans le calendrier en un geste ;
