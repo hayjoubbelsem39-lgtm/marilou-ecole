@@ -365,6 +365,7 @@ const ICONES = {
   calendrier: svg('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
   journal: svg('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/>'),
   competences: svg('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'),
+  vocab: svg('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>'),
   coran: svg('<path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5z"/><path d="M12 6v13"/>'),
   plus: svg('<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'),
 };
@@ -372,12 +373,12 @@ const ICONES = {
 // Les vues : les 5 onglets du bas, et les parties rangées dans "Plus"
 const TITRES = {
   calendrier: "Calendrier", journal: "Journal", competences: "Compétences",
-  coran: "Coran et duaa", plus: "Plus",
+  vocab: "Vocabulaire", coran: "Coran et duaa", plus: "Plus",
   emploi: "Emploi du temps", idees: "Boîte à idées", arabe: "Arabe", audio: "Audio",
   mots: () => ((S.vocabThemes.find((t) => t.id === S.themeVocab) || {}).nom || "Vocabulaire"),
 };
-const SOUS_VUES = ["emploi", "idees", "arabe", "audio", "mots"]; // ouvertes depuis "Plus"
-const PARENTS = { mots: "arabe" };                              // sinon on revient à "Plus"
+const SOUS_VUES = ["emploi", "idees", "arabe", "audio", "mots", "coran"]; // avec un bouton retour
+const PARENTS = { mots: "vocab" };                              // sinon on revient à "Plus"
 const VUES = {};  // nom -> fonction qui renvoie le HTML (remplie plus bas et dans parties.js)
 
 function afficherAppli() {
@@ -397,7 +398,7 @@ function afficherAppli() {
       <button type="button" class="onglet" data-action="vue" data-vue="calendrier">${ICONES.calendrier}Calendrier</button>
       <button type="button" class="onglet" data-action="vue" data-vue="journal">${ICONES.journal}Journal</button>
       <button type="button" class="onglet" data-action="vue" data-vue="competences">${ICONES.competences}Compétences</button>
-      <button type="button" class="onglet" data-action="vue" data-vue="coran">${ICONES.coran}Coran</button>
+      <button type="button" class="onglet" data-action="vue" data-vue="vocab">${ICONES.vocab}Vocabulaire</button>
       <button type="button" class="onglet" data-action="vue" data-vue="plus">${ICONES.plus}Plus</button>
     </nav>`;
   afficher();
@@ -411,7 +412,8 @@ function afficher() {
   $("#titre-vue").textContent = typeof titre === "function" ? titre() : titre;
   $(".entete .retour").hidden = !sousVue;
   $(".entete .retour").dataset.vue = PARENTS[S.vue] || "plus";
-  $$(".onglet").forEach((b) => b.classList.toggle("actif", b.dataset.vue === (sousVue ? "plus" : S.vue)));
+  const ongletActif = sousVue ? (PARENTS[S.vue] || "plus") : S.vue;
+  $$(".onglet").forEach((b) => b.classList.toggle("actif", b.dataset.vue === ongletActif));
   // Rappel tant que la base n'a pas été mise à jour pour la version 2
   $("#bandeau-v2").innerHTML = S.v2Manquante && !MODE_DEMO
     ? `<div class="bandeau-demo">⚠️ Base de données à mettre à jour (fichier supabase/v2.sql) : emploi du temps, idées, arabe, Coran et audio ne peuvent pas encore enregistrer.</div>`

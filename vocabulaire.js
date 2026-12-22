@@ -101,14 +101,15 @@ function htmlVocabEnImages() {
         const mots = motsDuTheme(t.id);
         const c = compterStatuts(mots);
         const n = mots.length || 1;
-        return `<button type="button" class="tuile-theme" data-action="theme-vocab" data-id="${esc(t.id)}">
+        return `<div class="tuile-wrap"><button type="button" class="tuile-theme" data-action="theme-vocab" data-id="${esc(t.id)}">
           ${htmlEmoji(t.emoji || "📚", "emoji")}
           <span class="nom">${esc(t.nom)}</span>
           <span class="barre-progres"><i style="width:${(c.retenu / n) * 100}%;background:var(--acquis)"></i><i style="width:${(c.vu / n) * 100}%;background:var(--confirmer)"></i></span>
           <span class="sous">${c.retenu}/${mots.length} retenu${c.retenu > 1 ? "s" : ""}</span>
-        </button>`;
+        </button><button type="button" class="tuile-gerer" data-action="gerer-theme-vocab" data-id="${esc(t.id)}" aria-label="Gérer les mots de ${esc(t.nom)}">✏️</button></div>`;
       }).join("")}
     </div>
+    <p class="aide" style="text-align:center;margin:10px 4px 0">Touchez un thème : il s'ouvre en grand pour Mariam. ✏️ pour gérer les mots.</p>
     <div class="deux-boutons" style="margin-top:12px">
       <button type="button" class="btn-principal" data-action="revision">🃏 Réviser</button>
       <button type="button" class="btn-secondaire" data-action="nouveau-theme-vocab">＋ Nouveau thème</button>
@@ -120,13 +121,15 @@ function htmlVocabEnImages() {
 // =====================================================================
 VUES.mots = () => {
   const t = S.vocabThemes.find((x) => x.id === S.themeVocab);
-  if (!t) { S.vue = "arabe"; return VUES.arabe(); }
+  if (!t) { S.vue = "vocab"; return VUES.vocab(); }
   const mots = motsDuTheme(t.id);
   const c = compterStatuts(mots);
   return `
     <div class="resume">${ORDRE_STATUTS.map((s) => `
       <div class="bloc" style="--c:${STATUTS_MOT[s].couleur}"><div class="nb">${c[s]}</div><div class="lib">${STATUTS_MOT[s].label.replace(" ✓", "")}</div></div>`).join("")}</div>
-    ${mots.length ? `<button type="button" class="btn-principal" data-action="revision" data-theme="${esc(t.id)}" style="margin-bottom:14px">🃏 Réviser ce thème</button>` : ""}
+    ${mots.length ? `<div class="deux-boutons" style="margin-bottom:14px">
+      <button type="button" class="btn-principal" data-action="imagier" data-id="${esc(t.id)}">🖼️ En grand</button>
+      <button type="button" class="btn-secondaire" data-action="revision" data-theme="${esc(t.id)}">🃏 Réviser</button></div>` : ""}
     <div class="grille-mots">
       ${mots.map((m) => `
         <button type="button" class="carte-mot ${m.statut}" data-action="mot" data-id="${m.id}">
@@ -487,10 +490,149 @@ async function remplirDemoV3() {
 //  ACTIONS
 // =====================================================================
 Object.assign(ACTIONS, {
-  "theme-vocab": (el) => { S.themeVocab = el.dataset.id; S.vue = "mots"; afficher(); window.scrollTo(0, 0); },
+  "theme-vocab": (el) => imagier(el.dataset.id),
+  imagier: (el) => imagier(el.dataset.id),
+  "gerer-theme-vocab": (el) => { S.themeVocab = el.dataset.id; S.vue = "mots"; afficher(); window.scrollTo(0, 0); },
   mot: (el) => ficheMot(el.dataset.id),
   "nouveau-mot": (el) => formMot(null, el.dataset.theme),
   "nouveau-theme-vocab": () => formThemeVocab(null),
   "modifier-theme-vocab": (el) => formThemeVocab(S.vocabThemes.find((t) => t.id === el.dataset.id)),
   revision: (el) => revision(el.dataset.theme || null),
 });
+
+// =====================================================================
+//  Onglet « Vocabulaire »
+// =====================================================================
+VUES.vocab = () => htmlVocabEnImages();
+
+// =====================================================================
+//  IMAGIER : un thème en plein écran, pour Mariam.
+//  Une grande image, le mot en arabe, le son. On glisse ou on touche
+//  les flèches. Pour sortir : garder le doigt appuyé sur ✕ (évite
+//  qu'elle quitte sans le vouloir).
+// =====================================================================
+function imagier(themeId, depart = 0) {
+  const theme = S.vocabThemes.find((t) => t.id === themeId);
+  const mots = motsDuTheme(themeId);
+  if (!theme) return;
+  if (!mots.length) { S.themeVocab = themeId; S.vue = "mots"; afficher(); return; }
+  if (document.querySelector(".imagier")) return;
+
+  const el = document.createElement("div");
+  el.className = "imagier";
+  el.innerHTML = `
+    <div class="imagier-haut">
+      <button type="button" class="imagier-btn" data-role="quitter" aria-label="Quitter (garder appuyé)">✕</button>
+      <div class="imagier-points"></div>
+      <button type="button" class="imagier-btn" data-role="voix" aria-label="Français ou arabe seulement">Fr</button>
+    </div>
+    <div class="imagier-scene"></div>
+    <div class="imagier-bas">
+      <button type="button" class="imagier-fleche" data-role="prec" aria-label="Précédent">‹</button>
+      <button type="button" class="imagier-ecoute" data-role="ecouter" aria-label="Écouter">🔊</button>
+      <button type="button" class="imagier-fleche" data-role="suiv" aria-label="Suivant">›</button>
+    </div>
+    <div class="imagier-indice" hidden>Garde le doigt appuyé sur ✕ pour quitter</div>`;
+  document.body.appendChild(el);
+  document.documentElement.classList.add("sans-defilement");
+
+  let i = Math.min(depart, mots.length - 1);
+  let montrerFr = localStorage.getItem("marilou-imagier-fr") !== "0";
+  const scene = $(".imagier-scene", el);
+  const points = $(".imagier-points", el);
+
+  function dessiner(sens) {
+    const fin = i >= mots.length;
+    $('[data-role="voix"]', el).textContent = montrerFr ? "Fr ✓" : "Fr";
+    $('[data-role="prec"]', el).disabled = i <= 0;
+    $('[data-role="suiv"]', el).disabled = fin;
+    $('[data-role="ecouter"]', el).style.visibility = fin ? "hidden" : "";
+    points.innerHTML = mots.length <= 24
+      ? mots.map((_, k) => `<i class="${k === i ? "actif" : k < i ? "vu" : ""}"></i>`).join("")
+      : `<span>${Math.min(i + 1, mots.length)} / ${mots.length}</span>`;
+    if (fin) {
+      scene.innerHTML = `<div class="imagier-carte fin">
+          <div class="imagier-image fin-emoji">${htmlEmoji("🎉")}</div>
+          <div class="imagier-ar" lang="ar" dir="rtl">أَحْسَنْتِ!</div>
+          <div class="imagier-fr">Bravo ${esc(PRENOM_ENFANT)} !</div>
+          <button type="button" class="btn-principal" data-role="recommencer">↺ Recommencer</button>
+        </div>`;
+      return;
+    }
+    const m = mots[i];
+    scene.innerHTML = `<div class="imagier-carte ${sens ? "entre-" + sens : ""}">
+        <button type="button" class="imagier-image" data-role="ecouter">${imageMot(m)}</button>
+        <div class="imagier-ar" lang="ar" dir="rtl">${esc(m.ar)}</div>
+        ${montrerFr ? `<div class="imagier-fr">${esc(m.fr)}</div>` : ""}
+      </div>`;
+  }
+
+  function aller(delta) {
+    const n = i + delta;
+    if (n < 0 || n > mots.length) return;
+    i = n;
+    dessiner(delta > 0 ? "droite" : "gauche");
+    if (i < mots.length) ecouterMot(mots[i]);
+  }
+
+  function rebond() {
+    const img = $(".imagier-image", scene);
+    if (!img) return;
+    img.classList.remove("rebond"); void img.offsetWidth; img.classList.add("rebond");
+  }
+
+  function quitter() {
+    el.remove();
+    document.documentElement.classList.remove("sans-defilement");
+    if (typeof arreterLecture === "function") arreterLecture();
+    window.removeEventListener("popstate", surRetour);
+    afficher();
+  }
+  // Bouton « retour » d'Android : ferme l'imagier au lieu de quitter l'appli
+  history.pushState({ imagier: true }, "");
+  function surRetour() { quitter(); }
+  window.addEventListener("popstate", surRetour);
+  function quitterVraiment() { if (history.state && history.state.imagier) history.back(); else quitter(); }
+
+  // Quitter : appui long (0,8 s) sur ✕
+  let minuteur = null;
+  const btnQuitter = $('[data-role="quitter"]', el);
+  const indice = $(".imagier-indice", el);
+  btnQuitter.addEventListener("pointerdown", () => {
+    btnQuitter.classList.add("appui");
+    minuteur = setTimeout(() => { minuteur = null; quitterVraiment(); }, 800);
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((t) => btnQuitter.addEventListener(t, () => {
+    btnQuitter.classList.remove("appui");
+    if (minuteur) {
+      clearTimeout(minuteur); minuteur = null;
+      indice.hidden = false;
+      clearTimeout(indice._t); indice._t = setTimeout(() => { indice.hidden = true; }, 2200);
+    }
+  }));
+  btnQuitter.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  el.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-role]");
+    if (!b) return;
+    const r = b.dataset.role;
+    if (r === "prec") aller(-1);
+    if (r === "suiv") aller(1);
+    if (r === "ecouter" && i < mots.length) { ecouterMot(mots[i]); rebond(); }
+    if (r === "recommencer") { i = 0; dessiner("droite"); ecouterMot(mots[0]); }
+    if (r === "voix") { montrerFr = !montrerFr; localStorage.setItem("marilou-imagier-fr", montrerFr ? "1" : "0"); dessiner(); }
+  });
+
+  // Glisser à gauche / à droite
+  let x0 = null, y0 = null;
+  scene.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  scene.addEventListener("touchend", (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) aller(dx < 0 ? 1 : -1);
+  });
+
+  dessiner();
+  ecouterMot(mots[i]);
+}

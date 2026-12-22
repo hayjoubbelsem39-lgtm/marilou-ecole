@@ -849,7 +849,7 @@ VUES.arabe = () => {
   const comptines = S.audios.filter((a) => a.categorie === "comptine" && a.ref_type !== "texte" && langueAudio(a) === "ar")
     .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
   return `
-    ${typeof htmlVocabEnImages === "function" ? htmlVocabEnImages() : ""}
+    <button type="button" class="carte lien-vocab" data-action="vue" data-vue="vocab">🖼️ Le vocabulaire en images est dans l'onglet <b>Vocabulaire</b>, en bas. ›</button>
     <div class="titre-section">Notes d'atelier</div>
     ${fiches.map((v) => {
       const mots = lignesVocabulaire(v.mots);
@@ -1200,10 +1200,12 @@ VUES.plus = () => {
   const auj = aujourdhui();
   const nbCreneaux = S.creneaux.filter((c) => !c.date_fin || c.date_fin >= auj).length;
   const nbSons = S.audios.filter((a) => a.categorie !== "prononciation").length;
+  const nbSourates = S.sourates.filter((x) => x.niveau === "acquis").length;
   const cartes = [
     ["emploi", "🗓️", "Emploi du temps", nbCreneaux ? `${nbCreneaux} activité${nbCreneaux > 1 ? "s" : ""} par semaine` : "Ballet, ateliers…"],
     ["idees", "💡", "Boîte à idées", S.idees.length ? `${S.idees.length} idée${S.idees.length > 1 ? "s" : ""}` : "Le mini Pinterest"],
-    ["arabe", "🌙", "Arabe", S.mots.length ? `${S.mots.filter((m) => m.statut === "retenu").length}/${S.mots.length} mots retenus` : "Vocabulaire, comptines"],
+    ["coran", "📖", "Coran et duaa", nbSourates ? `${nbSourates} sourate${nbSourates > 1 ? "s" : ""} acquise${nbSourates > 1 ? "s" : ""}` : "Sourates, duaa"],
+    ["arabe", "🌙", "Arabe", "Comptines, lettres, notes"],
     ["audio", "🎧", "Audio", nbSons ? `${nbSons} son${nbSons > 1 ? "s" : ""}` : "Histoires, enregistrements"],
   ];
   return `
@@ -1222,7 +1224,7 @@ VUES.plus = () => {
       <button type="button" data-action="couleurs">🎨 Couleurs de l'appli</button>
       <button type="button" data-action="prenom">👤 Mon prénom${S.prenom ? " : " + esc(S.prenom) : ""}</button>
       ${MODE_DEMO ? "" : `<button type="button" data-action="deconnexion">🚪 Se déconnecter</button>`}
-      <div class="petit">Mariam École · version 10${MODE_DEMO ? " · mode démo" : ""}</div>
+      <div class="petit">Mariam École · version 11${MODE_DEMO ? " · mode démo" : ""}</div>
       <div class="petit"><a href="images/vocab-photos/credits.html" target="_blank" rel="noopener">Crédits des photos</a></div>
     </div>`;
 };

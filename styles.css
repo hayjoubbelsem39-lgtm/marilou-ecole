@@ -702,3 +702,51 @@ img.emoji-mot.illu { width: 64px; height: 64px; }
 @keyframes fete-arcenciel { to { background-position: 300% 0; } }
 @keyframes fete-tourne { from { transform: rotate(-8deg) scale(1); } to { transform: rotate(8deg) scale(1.15); } }
 @keyframes fete-apparait { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Onglet Vocabulaire : petit bouton ✏️ sur les tuiles ---------- */
+.tuile-wrap { position: relative; display: flex; }
+.tuile-wrap .tuile-theme { flex: 1; }
+.tuile-gerer { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border-radius: 50%;
+  background: var(--carte); box-shadow: var(--ombre); font-size: .95rem; display: flex; align-items: center; justify-content: center; }
+.lien-vocab { display: block; width: 100%; text-align: left; font-size: .95rem; color: var(--texte); margin-bottom: 6px; }
+
+/* ---------- Imagier plein écran pour Mariam ---------- */
+html.sans-defilement, html.sans-defilement body { overflow: hidden; }
+.imagier { position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column;
+  background: radial-gradient(circle at 50% 35%, #fffdf7, var(--principal-pale, #e9f3ef));
+  padding: max(12px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
+.imagier-haut { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.imagier-btn { min-width: 44px; height: 44px; border-radius: 22px; background: rgba(255,255,255,.8); box-shadow: var(--ombre);
+  font-size: 1rem; font-weight: 700; color: var(--doux); padding: 0 12px; transition: transform .8s; }
+.imagier-btn.appui { transform: scale(1.25); background: #ffd9d9; transition: transform .8s linear, background .8s; }
+.imagier-points { flex: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; color: var(--doux); font-weight: 700; }
+.imagier-points i { width: 8px; height: 8px; border-radius: 50%; background: rgba(0,0,0,.12); }
+.imagier-points i.vu { background: var(--principal); opacity: .45; }
+.imagier-points i.actif { background: var(--principal); transform: scale(1.4); }
+.imagier-scene { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.imagier-carte { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+.imagier-carte.entre-droite { animation: imagier-droite .35s ease-out; }
+.imagier-carte.entre-gauche { animation: imagier-gauche .35s ease-out; }
+.imagier-image { width: min(82vw, 50vh, 460px); height: min(82vw, 50vh, 460px); border-radius: 32px; overflow: hidden;
+  background: #fff; box-shadow: 0 12px 40px rgba(0,0,0,.14); display: flex; align-items: center; justify-content: center; padding: 0; }
+.imagier-image img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.imagier-image img.illu { width: 78%; height: 78%; object-fit: contain; }
+.imagier-image .emoji-mot { font-size: min(40vw, 25vh); }
+.imagier-image.rebond { animation: imagier-rebond .45s ease-out; }
+.imagier-ar { font-family: "Amiri", "Geeza Pro", "Noto Naskh Arabic", serif; font-size: clamp(3rem, 14vw, 5.5rem); line-height: 1.9; color: var(--texte);
+  unicode-bidi: plaintext; margin-top: 6px; }
+.imagier-fr { font-size: 1.35rem; color: var(--doux); margin-top: -10px; }
+.imagier-carte.fin .btn-principal { margin-top: 18px; width: auto; padding: 0 28px; }
+.fin-emoji img.illu { width: 70%; height: 70%; }
+.imagier-bas { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-top: 8px; }
+.imagier-fleche { width: 76px; height: 76px; border-radius: 50%; background: var(--principal); color: #fff; font-size: 2.8rem;
+  line-height: 1; box-shadow: 0 6px 18px rgba(0,0,0,.18); display: flex; align-items: center; justify-content: center; padding-bottom: 6px; }
+.imagier-fleche:disabled { opacity: .25; }
+.imagier-fleche:active, .imagier-ecoute:active { transform: scale(.92); }
+.imagier-ecoute { width: 64px; height: 64px; border-radius: 50%; background: #fff; font-size: 1.8rem; box-shadow: var(--ombre); }
+.imagier-indice { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); background: rgba(0,0,0,.75); color: #fff;
+  padding: 8px 14px; border-radius: 18px; font-size: .9rem; white-space: nowrap; }
+@keyframes imagier-droite { from { transform: translateX(40%); opacity: 0; } }
+@keyframes imagier-gauche { from { transform: translateX(-40%); opacity: 0; } }
+@keyframes imagier-rebond { 30% { transform: scale(1.07); } 60% { transform: scale(.97); } }
