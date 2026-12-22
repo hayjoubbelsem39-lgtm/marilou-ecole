@@ -50,7 +50,7 @@ function competenceArabe(c) {
 }
 
 // D'où vient une compétence (programmes de fin de moyenne section)
-const SOURCES = { fr: "Programme français", ma: "Préscolaire marocain", "fr+ma": "Programmes français et marocain" };
+const SOURCES = { fr: "Programme français (maternelle, 2026)", ma: "Préscolaire marocain", "fr+ma": "Programmes français et marocain" };
 
 // Pastille de niveau d'une compétence (vide = pas encore évaluée)
 function pastilleNiveau(niveau) {
