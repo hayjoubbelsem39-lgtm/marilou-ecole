@@ -750,3 +750,4 @@ html.sans-defilement, html.sans-defilement body { overflow: hidden; }
 @keyframes imagier-droite { from { transform: translateX(40%); opacity: 0; } }
 @keyframes imagier-gauche { from { transform: translateX(-40%); opacity: 0; } }
 @keyframes imagier-rebond { 30% { transform: scale(1.07); } 60% { transform: scale(.97); } }
+.diag { white-space: pre-wrap; word-break: break-word; font-size: .78rem; background: #f3f1ec; border-radius: 12px; padding: 12px; color: #333; }

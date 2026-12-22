@@ -115,6 +115,7 @@ function direArabe(texte) {
     const voix = voixArabe();
     if (voix) { u.voice = voix; u.lang = voix.lang; }
     u.onerror = (e) => {
+      window.ERREUR_SON = (e.error || "erreur") + " · " + new Date().toLocaleTimeString();
       if (e.error === "interrupted" || e.error === "canceled") return;
       toast(voixArabe() ? "Le son n'a pas marché, touche encore." : "Pas de voix arabe sur ce téléphone : installe-la dans les réglages (synthèse vocale).");
     };
@@ -1241,9 +1242,10 @@ VUES.plus = () => {
     <div class="menu-liste">
       <button type="button" data-action="actualiser">🔄 Actualiser</button>
       <button type="button" data-action="couleurs">🎨 Couleurs de l'appli</button>
+      <button type="button" data-action="tester-son">🔊 Tester le son</button>
       <button type="button" data-action="prenom">👤 Mon prénom${S.prenom ? " : " + esc(S.prenom) : ""}</button>
       ${MODE_DEMO ? "" : `<button type="button" data-action="deconnexion">🚪 Se déconnecter</button>`}
-      <div class="petit">Mariam École · version 11.1${MODE_DEMO ? " · mode démo" : ""}</div>
+      <div class="petit">Mariam École · version 11.2${MODE_DEMO ? " · mode démo" : ""}</div>
       <div class="petit"><a href="images/vocab-photos/credits.html" target="_blank" rel="noopener">Crédits des photos</a></div>
     </div>`;
 };
@@ -1392,3 +1394,73 @@ Object.assign(ACTIONS, {
     ouvrirFeuille("Nouvelle duaa", htmlFormDuaa(null), (f) => brancherFormDuaa($("form", f), null));
   },
 });
+
+// =====================================================================
+//  Tester le son : pour comprendre pourquoi un téléphone reste muet
+// =====================================================================
+function testerSon() {
+  const html = `
+    <p class="aide" style="margin-bottom:12px">Touchez les 3 boutons l'un après l'autre, puis faites une capture d'écran de cette page.</p>
+    <div class="menu-liste" style="margin-bottom:14px">
+      <button type="button" data-role="bip">1. 🔔 Un bip</button>
+      <button type="button" data-role="fr">2. 🇫🇷 Voix française</button>
+      <button type="button" data-role="ar">3. 🌙 Voix arabe</button>
+    </div>
+    <pre class="diag" data-role="diag"></pre>`;
+  ouvrirFeuille("Tester le son", html, (f) => {
+    const diag = $('[data-role="diag"]', f);
+    const resultats = [];
+    function maj() {
+      const ok = "speechSynthesis" in window;
+      const voix = ok ? speechSynthesis.getVoices() : [];
+      const ar = voix.filter((v) => (v.lang || "").toLowerCase().replace("_", "-").startsWith("ar"));
+      const fr = voix.filter((v) => (v.lang || "").toLowerCase().startsWith("fr"));
+      diag.textContent = [
+        "Version : 11.2",
+        "Navigateur : " + navigator.userAgent.replace(/^Mozilla\/5\.0 /, "").slice(0, 120),
+        "Appli installée : " + (matchMedia("(display-mode: standalone)").matches ? "oui" : "non"),
+        "Synthèse vocale : " + (ok ? "oui" : "NON"),
+        "Voix : " + voix.length + " (arabe : " + ar.length + ", français : " + fr.length + ")",
+        "Voix arabes : " + (ar.map((v) => v.name + " [" + v.lang + "]" + (v.localService ? "" : " (en ligne)")).join(", ") || "aucune"),
+        "État : " + (ok ? (speechSynthesis.speaking ? "parle " : "") + (speechSynthesis.pending ? "en attente " : "") + (speechSynthesis.paused ? "EN PAUSE" : "prêt") : "-"),
+        "Dernière erreur : " + (window.ERREUR_SON || "aucune"),
+        ...resultats,
+      ].join("\n");
+    }
+    maj();
+    if ("speechSynthesis" in window) speechSynthesis.addEventListener("voiceschanged", maj);
+    f.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-role]");
+      if (!b) return;
+      if (b.dataset.role === "bip") {
+        try {
+          const ac = new (window.AudioContext || window.webkitAudioContext)();
+          const o = ac.createOscillator(), g = ac.createGain();
+          o.frequency.value = 880; g.gain.value = 0.2; o.connect(g).connect(ac.destination);
+          o.start(); o.stop(ac.currentTime + 0.4);
+          setTimeout(() => ac.close(), 800);
+          resultats.push("Bip : joué (état " + ac.state + ")");
+        } catch (e) { resultats.push("Bip : ERREUR " + e.message); }
+      }
+      if (b.dataset.role === "fr" || b.dataset.role === "ar") {
+        const langue = b.dataset.role;
+        const u = new SpeechSynthesisUtterance(langue === "fr" ? "Bonjour Mariam" : "مَرْحَبًا مَرْيَم");
+        u.lang = langue === "fr" ? "fr-FR" : "ar-SA";
+        const v = speechSynthesis.getVoices().find((x) => (x.lang || "").toLowerCase().replace("_", "-").startsWith(langue));
+        if (v) u.voice = v;
+        const nom = langue === "fr" ? "Voix française" : "Voix arabe";
+        u.onstart = () => { resultats.push(nom + " : a commencé ✓"); maj(); };
+        u.onend = () => { resultats.push(nom + " : terminée"); maj(); };
+        u.onerror = (e) => { resultats.push(nom + " : ERREUR " + e.error); maj(); };
+        PAROLE = u;
+        speechSynthesis.cancel();
+        speechSynthesis.resume();
+        speechSynthesis.speak(u);
+        resultats.push(nom + " : demandée" + (v ? " (" + v.name + ")" : " (sans voix choisie)"));
+        setTimeout(maj, 1500);
+      }
+      maj();
+    });
+  });
+}
+ACTIONS["tester-son"] = () => testerSon();
