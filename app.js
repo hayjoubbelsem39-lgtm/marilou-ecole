@@ -855,6 +855,17 @@ async function reduirePhoto(fichier, tailleMax) {
   const nom = (fichier.name || "").toLowerCase();
   if (!fichier.size) throw new Error("Cette photo est vide : elle n'est peut-être pas encore téléchargée sur le téléphone (Google Photos). Ouvre-la d'abord dans la galerie, puis réessaie.");
 
+  // Photos d'iPhone (HEIC) : Android ne sait pas les ouvrir, on les convertit en JPEG
+  const estHeic = /heic|heif/.test(type) || /\.(heic|heif)$/.test(nom);
+  if (estHeic && !fichier._converti) {
+    try {
+      toast("Conversion de la photo d'iPhone…");
+      const jpeg = await convertirHeic(fichier);
+      jpeg._converti = true;
+      return await reduirePhoto(jpeg, tailleMax);
+    } catch (e) { console.error(e); /* on tente quand même la suite */ }
+  }
+
   const essais = [
     () => createImageBitmap(fichier, { imageOrientation: "from-image", resizeWidth: tailleMax, resizeQuality: "high" }),
     () => createImageBitmap(fichier, { imageOrientation: "from-image" }),
@@ -895,10 +906,28 @@ async function reduirePhoto(fichier, tailleMax) {
   const formatCourant = /^image\/(jpe?g|png|webp|gif)$/.test(type) || /\.(jpe?g|png|webp|gif)$/.test(nom);
   if (formatCourant && fichier.size < 15 * 1048576) return fichier;
 
-  if (/heic|heif/.test(type) || /\.(heic|heif)$/.test(nom)) {
-    throw new Error("Cette photo est au format HEIC, que le téléphone ne sait pas ouvrir ici. Dans l'appareil photo : Réglages → format des photos → JPEG (ou « Haute compatibilité »). Une capture d'écran de la photo marche aussi.");
+  if (estHeic) {
+    throw new Error("Cette photo d'iPhone (HEIC) n'a pas pu être convertie (connexion ?). Réessaie, ou fais une capture d'écran de la photo.");
   }
   throw new Error(`Cette image ne peut pas être lue (${type || "format inconnu"}, ${mo} Mo). Essaie une autre photo, ou une capture d'écran de celle-ci.`);
+}
+
+// Charge le convertisseur HEIC (1,3 Mo) seulement quand on en a besoin
+let HEIC_CHARGE = null;
+function convertirHeic(fichier) {
+  if (!HEIC_CHARGE) HEIC_CHARGE = new Promise((ok, ko) => {
+    if (window.heic2any) return ok();
+    const sc = document.createElement("script");
+    sc.src = "vendor/heic2any.min.js";
+    sc.onload = () => ok();
+    sc.onerror = () => { HEIC_CHARGE = null; ko(new Error("convertisseur introuvable")); };
+    document.head.appendChild(sc);
+  });
+  return HEIC_CHARGE.then(async () => {
+    let res = await window.heic2any({ blob: fichier, toType: "image/jpeg", quality: 0.85 });
+    if (Array.isArray(res)) res = res[0];
+    return new File([res], "photo.jpg", { type: "image/jpeg" });
+  });
 }
 
 // Zone "Photos" réutilisable dans les formulaires (journal, idées, vocabulaire)
