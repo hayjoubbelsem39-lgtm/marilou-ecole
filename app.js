@@ -846,26 +846,59 @@ function formTheme(t) {
 //  FORMULAIRE : JOURNAL (avec photos)
 // ---------------------------------------------------------------------
 
-// Réduit la taille d'une photo avant l'envoi (plus rapide, prend moins de place)
+// Réduit la taille d'une photo avant l'envoi (plus rapide, prend moins de place).
+// Plusieurs essais : les très grandes photos (50 à 200 mégapixels) ou certains
+// formats font échouer le décodage sur certains téléphones.
 async function reduirePhoto(fichier, tailleMax) {
-  let image;
-  try {
-    image = await createImageBitmap(fichier, { imageOrientation: "from-image" });
-  } catch (e) {
-    image = await new Promise((ok, ko) => {
+  const mo = (fichier.size / 1048576).toFixed(1);
+  const type = (fichier.type || "").toLowerCase();
+  const nom = (fichier.name || "").toLowerCase();
+  if (!fichier.size) throw new Error("Cette photo est vide : elle n'est peut-être pas encore téléchargée sur le téléphone (Google Photos). Ouvre-la d'abord dans la galerie, puis réessaie.");
+
+  const essais = [
+    () => createImageBitmap(fichier, { imageOrientation: "from-image", resizeWidth: tailleMax, resizeQuality: "high" }),
+    () => createImageBitmap(fichier, { imageOrientation: "from-image" }),
+    () => createImageBitmap(fichier),
+    () => new Promise((ok, ko) => {
       const img = new Image();
+      const url = URL.createObjectURL(fichier);
       img.onload = () => ok(img);
-      img.onerror = () => ko(new Error("Cette image ne peut pas être lue."));
-      img.src = URL.createObjectURL(fichier);
-    });
+      img.onerror = () => { URL.revokeObjectURL(url); ko(new Error("illisible")); };
+      img.src = url;
+    }),
+  ];
+  let image = null;
+  for (const essai of essais) {
+    try {
+      if (typeof createImageBitmap !== "function" && essai !== essais[3]) continue;
+      image = await essai();
+      if (image && image.width && image.height) break;
+      image = null;
+    } catch (e) { image = null; }
   }
-  const l = image.width, h = image.height;
-  const r = Math.min(1, tailleMax / Math.max(l, h));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(l * r);
-  canvas.height = Math.round(h * r);
-  canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
-  return new Promise((ok) => canvas.toBlob(ok, "image/jpeg", 0.82));
+
+  if (image) {
+    try {
+      const l = image.width, h = image.height;
+      const r = Math.min(1, tailleMax / Math.max(l, h));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(l * r));
+      canvas.height = Math.max(1, Math.round(h * r));
+      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+      if (image.close) image.close();
+      const blob = await new Promise((ok) => canvas.toBlob(ok, "image/jpeg", 0.82));
+      if (blob && blob.size) return blob;
+    } catch (e) { /* on passe au plan B */ }
+  }
+
+  // Plan B : on garde la photo telle quelle si elle est dans un format courant et pas trop lourde
+  const formatCourant = /^image\/(jpe?g|png|webp|gif)$/.test(type) || /\.(jpe?g|png|webp|gif)$/.test(nom);
+  if (formatCourant && fichier.size < 15 * 1048576) return fichier;
+
+  if (/heic|heif/.test(type) || /\.(heic|heif)$/.test(nom)) {
+    throw new Error("Cette photo est au format HEIC, que le téléphone ne sait pas ouvrir ici. Dans l'appareil photo : Réglages → format des photos → JPEG (ou « Haute compatibilité »). Une capture d'écran de la photo marche aussi.");
+  }
+  throw new Error(`Cette image ne peut pas être lue (${type || "format inconnu"}, ${mo} Mo). Essaie une autre photo, ou une capture d'écran de celle-ci.`);
 }
 
 // Zone "Photos" réutilisable dans les formulaires (journal, idées, vocabulaire)
