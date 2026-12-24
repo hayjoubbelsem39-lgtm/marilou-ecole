@@ -8,6 +8,13 @@
 // =====================================================================
 
 window.VOCAB_DEPART = [
+  ["hafida", "Mots appris avec Maîtresse Hafida", "👩‍🏫", [
+    ["🦁", "أَسَد", "lion"],
+    ["🐘", "فِيل", "éléphant"],
+    ["🐄", "بَقَرَة", "vache"],
+    ["🐴", "حِصَان", "cheval"],
+    ["🐱", "قِطّ", "chat"],
+  ]],
   ["cycle-plante", "Le cycle de la plante", "🌱", [
     ["🌰", "بِذْرَة", "graine"],
     ["🫘", "عَدَس", "lentilles"],
