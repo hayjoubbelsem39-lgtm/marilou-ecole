@@ -1248,7 +1248,7 @@ VUES.plus = () => {
       <button type="button" data-action="tester-son">🔊 Tester le son</button>
       <button type="button" data-action="prenom">👤 Mon prénom${S.prenom ? " : " + esc(S.prenom) : ""}</button>
       ${MODE_DEMO ? "" : `<button type="button" data-action="deconnexion">🚪 Se déconnecter</button>`}
-      <div class="petit">Mariam École · version 12${MODE_DEMO ? " · mode démo" : ""}</div>
+      <div class="petit">Mariam École · version 12.1${MODE_DEMO ? " · mode démo" : ""}</div>
       <div class="petit"><a href="images/vocab-photos/credits.html" target="_blank" rel="noopener">Crédits des photos</a></div>
     </div>`;
 };
@@ -1372,7 +1372,14 @@ Object.assign(ACTIONS, {
   "importer-sons": (el) => formImporterSons(el.dataset.langue),
   "supprimer-audio": async (el) => {
     const a = S.audios.find((x) => x.id === el.dataset.id);
-    if (!a || !confirm("Supprimer « " + (a.titre || "ce son") + " » ?")) return;
+    if (!a) return;
+    const lies = estUnTexte(a) ? audiosLies("texte", a.id) : [];
+    const question = lies.length
+      ? `Supprimer « ${a.titre} » ET ses ${lies.length} enregistrement${lies.length > 1 ? "s" : ""} ?\n\nPour garder le texte et enlever seulement un enregistrement, utilisez plutôt la 🗑️ de l'enregistrement.`
+      : estUnTexte(a) ? `Supprimer le texte « ${a.titre} » ?`
+      : a.ref_type === "texte" ? `Supprimer cet enregistrement ?\n\nLe texte de la comptine reste dans l'appli.`
+      : `Supprimer « ${a.titre || "ce son"} » ?`;
+    if (!confirm(question)) return;
     el.disabled = true;
     if (estUnTexte(a)) for (const l of audiosLies("texte", a.id)) await supprimerAudio(l);
     await supprimerAudio(a);
@@ -1429,7 +1436,7 @@ function testerSon() {
       const ar = voix.filter((v) => (v.lang || "").toLowerCase().replace("_", "-").startsWith("ar"));
       const fr = voix.filter((v) => (v.lang || "").toLowerCase().startsWith("fr"));
       diag.textContent = [
-        "Version : 12",
+        "Version : 12.1",
         "Navigateur : " + navigator.userAgent.replace(/^Mozilla\/5\.0 /, "").slice(0, 120),
         "Appli installée : " + (matchMedia("(display-mode: standalone)").matches ? "oui" : "non"),
         "Synthèse vocale : " + (ok ? "oui" : "NON"),
