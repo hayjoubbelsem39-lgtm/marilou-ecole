@@ -791,3 +791,51 @@ html.sans-defilement, html.sans-defilement body { overflow: hidden; }
 .vis-fleche.g { left: 8px; } .vis-fleche.d { right: 8px; }
 .vis-compte { position: absolute; top: calc(14px + var(--haut, 0px)); left: 50%; transform: translateX(-50%); color: #fff; font-size: .85rem; opacity: .8; }
 .vis-fermer { position: absolute; top: calc(8px + var(--haut, 0px)); right: 10px; width: 44px; height: 44px; color: #fff; font-size: 1.3rem; }
+
+/* ---------- Espace Mariam ---------- */
+.btn-espace { margin-left: auto; flex: none; background: linear-gradient(135deg, #ffd36e, #ff9eb5); color: #5a2a3a; font-weight: 700;
+  border-radius: 20px; padding: 8px 14px; font-size: .92rem; box-shadow: 0 3px 10px rgba(255,120,150,.3); }
+.espace { position: fixed; inset: 0; z-index: 850; display: flex; flex-direction: column;
+  background: linear-gradient(180deg, #fff6e8, #f1f7ff);
+  padding: max(10px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.espace-haut { display: flex; align-items: center; gap: 10px; min-height: 56px; }
+.espace-titre { flex: 1; text-align: center; font-size: 1.5rem; font-weight: 800; color: #4a3f6b; }
+.espace-btn { width: 52px; height: 52px; border-radius: 26px; background: #fff; box-shadow: var(--ombre); font-size: 1.5rem; }
+.espace-btn.appui { transform: scale(1.25); background: #ffd9d9; transition: transform 1s linear, background 1s; }
+.espace-corps { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6px 2px 20px; }
+.espace-bonjour { text-align: center; font-size: clamp(2rem, 10vw, 3rem); font-weight: 800; color: #4a3f6b; margin: 10px 0 22px; }
+.espace-bonjour span { display: inline-block; animation: espace-salut 1.6s ease-in-out infinite; transform-origin: 70% 80%; }
+.espace-menu { display: flex; flex-direction: column; gap: 16px; }
+.espace-grand { display: flex; align-items: center; gap: 18px; background: var(--c); border-radius: 28px; padding: 18px 22px;
+  font-size: 1.7rem; font-weight: 800; color: #3d3550; box-shadow: 0 6px 18px rgba(0,0,0,.08); text-align: left; }
+.espace-grand:active, .espace-carte:active { transform: scale(.96); }
+.espace-grand .e-ico { width: 84px; height: 84px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 3.6rem; }
+.espace-grand .e-ico img { width: 84px; height: 84px; }
+.espace-grille { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.espace-carte { display: flex; flex-direction: column; align-items: center; gap: 8px; background: var(--c); border-radius: 26px;
+  padding: 12px 10px 14px; box-shadow: 0 5px 14px rgba(0,0,0,.07); color: #3d3550; }
+.espace-carte .e-image { width: 100%; aspect-ratio: 1; border-radius: 20px; overflow: hidden; background: #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 4rem; }
+.espace-carte .e-image img { width: 100%; height: 100%; object-fit: cover; }
+.espace-carte .e-image img.illu { width: 75%; height: 75%; object-fit: contain; }
+.espace-carte .e-image.petit { aspect-ratio: auto; height: 90px; background: rgba(255,255,255,.6); }
+.espace-carte .e-image.petit img.illu { width: 64px; height: 64px; }
+.espace-carte .e-nom { font-weight: 800; font-size: 1.05rem; line-height: 1.25; text-align: center; }
+.espace-carte .e-nom[lang="ar"] { font-family: "Amiri", "Geeza Pro", "Noto Naskh Arabic", serif; font-size: 1.25rem; }
+.espace-langues { display: flex; justify-content: center; gap: 10px; margin-bottom: 14px; }
+.espace-langues button { min-width: 64px; height: 46px; border-radius: 23px; background: #fff; font-size: 1.3rem; font-weight: 700; box-shadow: var(--ombre); opacity: .6; }
+.espace-langues button.actif { opacity: 1; outline: 3px solid var(--principal); }
+.espace-vide { text-align: center; font-size: 1.3rem; color: #6b6380; margin-top: 40px; }
+.espace-vide img { width: 80px; height: 80px; }
+.espace-joue { background: #fff; border-radius: 28px; box-shadow: 0 -6px 24px rgba(0,0,0,.12); padding: 14px 18px; margin-top: 6px;
+  max-height: 55vh; display: flex; flex-direction: column; gap: 10px; animation: espace-monte .3s ease-out; }
+.espace-joue[hidden] { display: none; }
+.ej-titre { font-weight: 800; font-size: 1.25rem; text-align: center; color: #3d3550; }
+.ej-texte { white-space: pre-wrap; overflow-y: auto; font-size: 1.15rem; line-height: 1.7; text-align: center; unicode-bidi: plaintext;
+  font-family: "Amiri", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+.ej-boutons { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.ej-rond { width: 78px; height: 78px; border-radius: 50%; background: var(--principal); color: #fff; font-size: 2.2rem; box-shadow: 0 6px 16px rgba(0,0,0,.18); }
+.ej-petit { width: 48px; height: 48px; border-radius: 50%; background: #f1eef6; font-size: 1.2rem; }
+@keyframes espace-salut { 0%, 60%, 100% { transform: rotate(0); } 20% { transform: rotate(18deg); } 40% { transform: rotate(-10deg); } }
+@keyframes espace-monte { from { transform: translateY(40px); opacity: 0; } }

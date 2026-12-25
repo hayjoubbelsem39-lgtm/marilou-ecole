@@ -1250,7 +1250,7 @@ VUES.plus = () => {
       <button type="button" data-action="tester-son">🔊 Tester le son</button>
       <button type="button" data-action="prenom">👤 Mon prénom${S.prenom ? " : " + esc(S.prenom) : ""}</button>
       ${MODE_DEMO ? "" : `<button type="button" data-action="deconnexion">🚪 Se déconnecter</button>`}
-      <div class="petit">Mariam École · version 12.2${MODE_DEMO ? " · mode démo" : ""}</div>
+      <div class="petit">Mariam École · version 13${MODE_DEMO ? " · mode démo" : ""}</div>
       <div class="petit"><a href="images/vocab-photos/credits.html" target="_blank" rel="noopener">Crédits des photos</a></div>
     </div>`;
 };
@@ -1438,7 +1438,7 @@ function testerSon() {
       const ar = voix.filter((v) => (v.lang || "").toLowerCase().replace("_", "-").startsWith("ar"));
       const fr = voix.filter((v) => (v.lang || "").toLowerCase().startsWith("fr"));
       diag.textContent = [
-        "Version : 12.2",
+        "Version : 13",
         "Navigateur : " + navigator.userAgent.replace(/^Mozilla\/5\.0 /, "").slice(0, 120),
         "Appli installée : " + (matchMedia("(display-mode: standalone)").matches ? "oui" : "non"),
         "Synthèse vocale : " + (ok ? "oui" : "NON"),

@@ -389,6 +389,7 @@ function afficherAppli() {
         <div class="marque">Mariam École</div>
         <h1 id="titre-vue"></h1>
       </div>
+      <button type="button" class="btn-espace" data-action="espace-mariam">🧸 Mariam</button>
     </header>
     ${MODE_DEMO ? `<div class="bandeau-demo">Mode démo : les données restent sur cet appareil.</div>` : ""}
     <div id="bandeau-v2"></div>
