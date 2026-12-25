@@ -751,3 +751,9 @@ html.sans-defilement, html.sans-defilement body { overflow: hidden; }
 @keyframes imagier-gauche { from { transform: translateX(-40%); opacity: 0; } }
 @keyframes imagier-rebond { 30% { transform: scale(1.07); } 60% { transform: scale(.97); } }
 .diag { white-space: pre-wrap; word-break: break-word; font-size: .78rem; background: #f3f1ec; border-radius: 12px; padding: 12px; color: #333; }
+.ajout-sons { display: flex; align-items: center; justify-content: center; border: 2px dashed var(--bord, #e5dfd3); border-radius: 16px; padding: 18px; margin-bottom: 14px; font-weight: 600; color: var(--principal); cursor: pointer; }
+.ajout-sons input { display: none; }
+.import-son { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.import-son input[data-role="titre"] { flex: 1; min-width: 0; }
+.import-son .segments.petits { flex: none; }
+.import-son .taille { font-size: .75rem; color: var(--doux); flex: none; }

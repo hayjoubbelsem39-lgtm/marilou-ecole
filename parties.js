@@ -543,6 +543,7 @@ VUES.audio = () => {
       <button type="button" class="btn-secondaire" data-action="nouveau-lien" data-categorie="histoire">🔗 Un lien</button>
       <button type="button" class="btn-secondaire" data-action="nouveau-texte">✍️ Un texte</button>
     </div>
+    <button type="button" class="btn-secondaire" data-action="importer-sons" style="width:100%;margin:-4px 0 14px">📁 Ajouter des sons du téléphone (mp3…)</button>
     <div class="puces">${puces}</div>
     ${liste.length
       ? `<section class="carte liste-sons">${liste.map((a) => htmlAudio(a)).join("")}</section>`
@@ -888,6 +889,7 @@ VUES.arabe = () => {
       <button type="button" class="btn-secondaire" data-action="nouvel-enregistrement" data-categorie="comptine" data-langue="ar">🎙️ Enregistrer</button>
       <button type="button" class="btn-secondaire" data-action="nouveau-lien" data-categorie="comptine" data-langue="ar">🔗 Un lien</button>
     </div>
+    <button type="button" class="btn-secondaire" data-action="importer-sons" data-langue="ar" style="width:100%;margin-top:8px">📁 Ajouter des sons du téléphone</button>
 
     <div class="titre-section">Lettres</div>
     <button type="button" class="carte ligne-lien" data-action="vue" data-vue="competences">
@@ -1245,7 +1247,7 @@ VUES.plus = () => {
       <button type="button" data-action="tester-son">🔊 Tester le son</button>
       <button type="button" data-action="prenom">👤 Mon prénom${S.prenom ? " : " + esc(S.prenom) : ""}</button>
       ${MODE_DEMO ? "" : `<button type="button" data-action="deconnexion">🚪 Se déconnecter</button>`}
-      <div class="petit">Mariam École · version 11.5${MODE_DEMO ? " · mode démo" : ""}</div>
+      <div class="petit">Mariam École · version 11.6${MODE_DEMO ? " · mode démo" : ""}</div>
       <div class="petit"><a href="images/vocab-photos/credits.html" target="_blank" rel="noopener">Crédits des photos</a></div>
     </div>`;
 };
@@ -1366,6 +1368,7 @@ Object.assign(ACTIONS, {
   "modifier-audio": (el) => formModifierAudio(S.audios.find((x) => x.id === el.dataset.id)),
   "lire-texte": (el) => ficheTexte(el.dataset.id),
   "nouveau-texte": () => formTexte(null),
+  "importer-sons": (el) => formImporterSons(el.dataset.langue),
 
   // Emploi du temps
   seance: (el) => ficheSeance(el.dataset.id, el.dataset.date),
@@ -1416,7 +1419,7 @@ function testerSon() {
       const ar = voix.filter((v) => (v.lang || "").toLowerCase().replace("_", "-").startsWith("ar"));
       const fr = voix.filter((v) => (v.lang || "").toLowerCase().startsWith("fr"));
       diag.textContent = [
-        "Version : 11.5",
+        "Version : 11.6",
         "Navigateur : " + navigator.userAgent.replace(/^Mozilla\/5\.0 /, "").slice(0, 120),
         "Appli installée : " + (matchMedia("(display-mode: standalone)").matches ? "oui" : "non"),
         "Synthèse vocale : " + (ok ? "oui" : "NON"),
@@ -1464,3 +1467,86 @@ function testerSon() {
   });
 }
 ACTIONS["tester-son"] = () => testerSon();
+
+// =====================================================================
+//  Importer des fichiers son (mp3, m4a…) depuis le téléphone.
+//  Ils vont dans l'espace privé "audios" de Supabase, comme les
+//  enregistrements : seule la famille peut les écouter.
+// =====================================================================
+function titreDepuisFichier(nom) {
+  return (nom || "").replace(/\.[a-z0-9]{2,4}$/i, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
+}
+function formImporterSons(langueDefaut) {
+  const html = `<form>
+    <label class="ajout-sons">
+      <span>📁 Choisir les sons</span>
+      <input type="file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.wav,.opus" multiple data-role="fichiers">
+    </label>
+    <label class="champ"><span>Catégorie</span><select name="categorie">
+      ${Object.entries(CATEGORIES_AUDIO).filter(([k]) => k !== "prononciation").map(([k, c]) => `<option value="${k}" ${k === "comptine" ? "selected" : ""}>${c.emoji} ${c.label}</option>`).join("")}
+    </select></label>
+    <div data-role="liste"></div>
+    <button type="submit" class="btn-principal" disabled>Ajouter</button>
+  </form>`;
+  ouvrirFeuille("Ajouter des sons", html, (f) => {
+    const form = $("form", f);
+    const liste = $('[data-role="liste"]', f);
+    const bouton = $('button[type="submit"]', form);
+    let fichiers = [];
+    function dessiner() {
+      liste.innerHTML = fichiers.map((x, i) => `<div class="import-son">
+        <input data-i="${i}" data-role="titre" value="${esc(x.titre)}" aria-label="Titre">
+        <div class="segments petits">
+          <label><input type="radio" name="l${i}" value="fr" data-i="${i}" data-role="langue" ${x.langue === "fr" ? "checked" : ""}><span>🇫🇷</span></label>
+          <label><input type="radio" name="l${i}" value="ar" data-i="${i}" data-role="langue" ${x.langue === "ar" ? "checked" : ""}><span>🇲🇦</span></label>
+        </div>
+        <span class="taille">${(x.fichier.size / 1048576).toFixed(1)} Mo</span>
+      </div>`).join("");
+      bouton.disabled = !fichiers.length;
+      bouton.textContent = fichiers.length > 1 ? `Ajouter les ${fichiers.length} sons` : "Ajouter";
+    }
+    form.addEventListener("change", (ev) => {
+      const t = ev.target;
+      if (t.dataset.role === "fichiers") {
+        for (const fichier of t.files) {
+          const titre = titreDepuisFichier(fichier.name);
+          const arabe = /[\u0600-\u06FF]/.test(titre) || /arab/i.test(titre);
+          fichiers.push({ fichier, titre, langue: arabe ? "ar" : (langueDefaut || "fr") });
+        }
+        t.value = "";
+        dessiner();
+      }
+      if (t.dataset.role === "langue") fichiers[+t.dataset.i].langue = t.value;
+    });
+    form.addEventListener("input", (ev) => {
+      if (ev.target.dataset.role === "titre") fichiers[+ev.target.dataset.i].titre = ev.target.value;
+    });
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      if (!fichiers.length) return;
+      const trop = fichiers.find((x) => x.fichier.size > 45 * 1048576);
+      if (trop) { toast("« " + trop.titre + " » est trop lourd (plus de 45 Mo)."); return; }
+      pendant(bouton, "Envoi…", async () => {
+        let n = 0;
+        for (const x of fichiers) {
+          n++;
+          bouton.textContent = `Envoi ${n}/${fichiers.length}…`;
+          const ext = ((x.fichier.name.match(/\.([a-z0-9]{2,4})$/i) || [])[1] || "mp3").toLowerCase();
+          const type = x.fichier.type || (ext === "mp3" ? "audio/mpeg" : "audio/" + ext);
+          const chemin = await db.envoyerFichier("audios", x.fichier, ext, type);
+          S.sons[chemin] = URL.createObjectURL(x.fichier);
+          const ligne = {
+            id: nouvelId(), titre: x.titre.trim() || "Son", categorie: form.categorie.value, theme_id: null,
+            chemin, lien: "", ref_type: "", ref_id: "", date: aujourdhui(), auteur: S.prenom,
+          };
+          if (colonneLangue()) ligne.langue = x.langue;
+          await db.ajouter("audios", [ligne]);
+        }
+        await recharger("audios");
+        fermerFeuille();
+        afficher();
+        toast(fichiers.length > 1 ? `${fichiers.length} sons ajoutés ✓` : "Son ajouté ✓");
+      });
+    });
+  });
+}
