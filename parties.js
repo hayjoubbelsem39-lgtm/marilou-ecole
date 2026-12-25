@@ -525,10 +525,12 @@ function formTexte(a) {
 // ---------- Vue Audio ----------
 VUES.audio = () => {
   const langue = S.langueAudio || "fr";
-  const categories = langue === "ar" ? ["histoire", "comptine", "recitation", "autre"] : ["histoire", "comptine", "autre"];
+  const categories = langue === "ar" && S.audios.some((a) => a.categorie === "recitation" && !["sourate", "duaa"].includes(a.ref_type))
+    ? ["histoire", "comptine", "recitation", "autre"] : ["histoire", "comptine", "autre"];
   let filtre = S.filtreAudio || "tous";
   if (filtre !== "tous" && !categories.includes(filtre)) filtre = "tous";
-  const dansOnglet = S.audios.filter((a) => a.categorie !== "prononciation" && langueAudio(a) === langue);
+  // Les récitations de Mariam (sourates, duaa) restent dans l'onglet Coran et duaa, pas ici
+  const dansOnglet = S.audios.filter((a) => a.categorie !== "prononciation" && !["sourate", "duaa"].includes(a.ref_type) && langueAudio(a) === langue);
   const liste = dansOnglet
     .filter((a) => filtre === "tous" || a.categorie === filtre)
     .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
@@ -868,7 +870,7 @@ const STATUTS_VOCAB = { vu: "Vu en atelier", retenu: "Bien retenu ✓" };
 
 VUES.arabe = () => {
   const fiches = S.vocabulaire.slice().sort((a, b) => b.date.localeCompare(a.date) || String(b.created_at || "").localeCompare(String(a.created_at || "")));
-  const comptines = S.audios.filter((a) => a.categorie === "comptine" && a.ref_type !== "texte" && langueAudio(a) === "ar")
+  const comptines = S.audios.filter((a) => a.categorie === "comptine" && !["texte", "sourate", "duaa"].includes(a.ref_type) && langueAudio(a) === "ar")
     .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
   return `
     <button type="button" class="carte lien-vocab" data-action="vue" data-vue="vocab">🖼️ Le vocabulaire en images est dans l'onglet <b>Vocabulaire</b>, en bas. ›</button>
@@ -1222,7 +1224,7 @@ function brancherFormDuaa(form, d) {
 VUES.plus = () => {
   const auj = aujourdhui();
   const nbCreneaux = S.creneaux.filter((c) => !c.date_fin || c.date_fin >= auj).length;
-  const nbSons = S.audios.filter((a) => a.categorie !== "prononciation").length;
+  const nbSons = S.audios.filter((a) => a.categorie !== "prononciation" && !["sourate", "duaa"].includes(a.ref_type)).length;
   const nbSourates = S.sourates.filter((x) => x.niveau === "acquis").length;
   const cartes = [
     ["emploi", "🗓️", "Emploi du temps", nbCreneaux ? `${nbCreneaux} activité${nbCreneaux > 1 ? "s" : ""} par semaine` : "Ballet, ateliers…"],
@@ -1248,7 +1250,7 @@ VUES.plus = () => {
       <button type="button" data-action="tester-son">🔊 Tester le son</button>
       <button type="button" data-action="prenom">👤 Mon prénom${S.prenom ? " : " + esc(S.prenom) : ""}</button>
       ${MODE_DEMO ? "" : `<button type="button" data-action="deconnexion">🚪 Se déconnecter</button>`}
-      <div class="petit">Mariam École · version 12.1${MODE_DEMO ? " · mode démo" : ""}</div>
+      <div class="petit">Mariam École · version 12.2${MODE_DEMO ? " · mode démo" : ""}</div>
       <div class="petit"><a href="images/vocab-photos/credits.html" target="_blank" rel="noopener">Crédits des photos</a></div>
     </div>`;
 };
@@ -1436,7 +1438,7 @@ function testerSon() {
       const ar = voix.filter((v) => (v.lang || "").toLowerCase().replace("_", "-").startsWith("ar"));
       const fr = voix.filter((v) => (v.lang || "").toLowerCase().startsWith("fr"));
       diag.textContent = [
-        "Version : 12.1",
+        "Version : 12.2",
         "Navigateur : " + navigator.userAgent.replace(/^Mozilla\/5\.0 /, "").slice(0, 120),
         "Appli installée : " + (matchMedia("(display-mode: standalone)").matches ? "oui" : "non"),
         "Synthèse vocale : " + (ok ? "oui" : "NON"),
