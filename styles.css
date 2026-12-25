@@ -757,3 +757,5 @@ html.sans-defilement, html.sans-defilement body { overflow: hidden; }
 .import-son input[data-role="titre"] { flex: 1; min-width: 0; }
 .import-son .segments.petits { flex: none; }
 .import-son .taille { font-size: .75rem; color: var(--doux); flex: none; }
+.son-suppr { flex: none; width: 40px; height: 40px; border-radius: 50%; font-size: 1.05rem; opacity: .55; display: flex; align-items: center; justify-content: center; }
+.son-suppr:active { opacity: 1; background: #fde3e3; }

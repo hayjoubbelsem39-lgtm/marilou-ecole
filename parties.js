@@ -404,6 +404,7 @@ function htmlAudio(a, options = {}) {
       <div class="son-titre">${options.sansCategorie ? "" : cat.emoji + " "}${esc(a.titre || cat.label)}</div>
       <div class="son-meta">${meta}</div>
     </div>
+    ${options.sansModif ? "" : `<button type="button" class="son-suppr" data-action="supprimer-audio" data-id="${a.id}" aria-label="Supprimer">🗑️</button>`}
   </div>`;
 }
 
@@ -1247,7 +1248,7 @@ VUES.plus = () => {
       <button type="button" data-action="tester-son">🔊 Tester le son</button>
       <button type="button" data-action="prenom">👤 Mon prénom${S.prenom ? " : " + esc(S.prenom) : ""}</button>
       ${MODE_DEMO ? "" : `<button type="button" data-action="deconnexion">🚪 Se déconnecter</button>`}
-      <div class="petit">Mariam École · version 11.6${MODE_DEMO ? " · mode démo" : ""}</div>
+      <div class="petit">Mariam École · version 11.7${MODE_DEMO ? " · mode démo" : ""}</div>
       <div class="petit"><a href="images/vocab-photos/credits.html" target="_blank" rel="noopener">Crédits des photos</a></div>
     </div>`;
 };
@@ -1369,6 +1370,15 @@ Object.assign(ACTIONS, {
   "lire-texte": (el) => ficheTexte(el.dataset.id),
   "nouveau-texte": () => formTexte(null),
   "importer-sons": (el) => formImporterSons(el.dataset.langue),
+  "supprimer-audio": async (el) => {
+    const a = S.audios.find((x) => x.id === el.dataset.id);
+    if (!a || !confirm("Supprimer « " + (a.titre || "ce son") + " » ?")) return;
+    el.disabled = true;
+    if (estUnTexte(a)) for (const l of audiosLies("texte", a.id)) await supprimerAudio(l);
+    await supprimerAudio(a);
+    afficher();
+    toast("Supprimé ✓");
+  },
 
   // Emploi du temps
   seance: (el) => ficheSeance(el.dataset.id, el.dataset.date),
@@ -1419,7 +1429,7 @@ function testerSon() {
       const ar = voix.filter((v) => (v.lang || "").toLowerCase().replace("_", "-").startsWith("ar"));
       const fr = voix.filter((v) => (v.lang || "").toLowerCase().startsWith("fr"));
       diag.textContent = [
-        "Version : 11.6",
+        "Version : 11.7",
         "Navigateur : " + navigator.userAgent.replace(/^Mozilla\/5\.0 /, "").slice(0, 120),
         "Appli installée : " + (matchMedia("(display-mode: standalone)").matches ? "oui" : "non"),
         "Synthèse vocale : " + (ok ? "oui" : "NON"),
