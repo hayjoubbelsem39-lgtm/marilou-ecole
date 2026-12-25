@@ -519,23 +519,68 @@ VUES.calendrier = () => vueCalendrier();
 // ---------------------------------------------------------------------
 //  VUE JOURNAL
 // ---------------------------------------------------------------------
+// Thème d'une entrée du journal (pour regrouper les photos)
+function themeEntree(e) { return (e.theme || "").trim(); }
+function cleTheme(t) { return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(); }
+// Le thème du calendrier qui couvre une date (pour pré-remplir)
+function themeCalendrierDuJour(date) {
+  const t = S.themes.find((x) => x.date_debut <= date && date <= x.date_fin);
+  return t ? t.titre : "";
+}
+function suggestionsThemes() {
+  const set = new Map();
+  const ajouter = (t) => { t = (t || "").trim(); if (t && !set.has(cleTheme(t))) set.set(cleTheme(t), t); };
+  S.journal.forEach((e) => ajouter(themeEntree(e)));
+  S.themes.slice().sort((a, b) => b.date_debut.localeCompare(a.date_debut)).forEach((t) => ajouter(t.titre));
+  (S.vocabThemes || []).forEach((t) => ajouter(t.nom));
+  return [...set.values()];
+}
+// Regroupe les entrées par thème (même nom, sans tenir compte des accents/majuscules)
+function groupesThemesJournal() {
+  const groupes = new Map();
+  S.journal.forEach((e) => {
+    const t = themeEntree(e);
+    const k = t ? cleTheme(t) : "";
+    if (!groupes.has(k)) groupes.set(k, { cle: k, nom: t || "Sans thème", entrees: [] });
+    groupes.get(k).entrees.push(e);
+  });
+  const liste = [...groupes.values()];
+  liste.forEach((g) => g.entrees.sort((a, b) => a.date.localeCompare(b.date) || String(a.created_at || "").localeCompare(String(b.created_at || ""))));
+  const derniere = (g) => g.entrees[g.entrees.length - 1].date;
+  return liste.sort((a, b) => (a.cle === "") - (b.cle === "") || derniere(b).localeCompare(derniere(a)));
+}
+
+function htmlPhotosEntree(e, liste) {
+  return (e.photos || []).map((c) =>
+    `<button type="button" class="ph" data-action="voir-photo" data-chemin="${esc(c)}" ${liste ? `data-liste="${esc(liste)}"` : ""}>${S.photos[c] ? `<img src="${esc(S.photos[c])}" alt="" loading="lazy">` : ""}</button>`).join("");
+}
+
 function vueJournal() {
-  const entrees = S.journal.slice().sort((a, b) =>
-    b.date.localeCompare(a.date) || String(b.created_at || "").localeCompare(String(a.created_at || "")));
+  const mode = S.modeJournal || "date";
+  const bascule = `<div class="segments onglets-internes">
+    <label><input type="radio" name="mode-journal" value="date" data-action="mode-journal" ${mode === "date" ? "checked" : ""}><span>📅 Par date</span></label>
+    <label><input type="radio" name="mode-journal" value="theme" data-action="mode-journal" ${mode === "theme" ? "checked" : ""}><span>🗂️ Par thème</span></label>
+  </div>`;
   let html = `<button type="button" class="btn-principal" data-action="nouvelle-entree">＋ Nouvelle entrée</button>`;
-  if (!entrees.length) {
+  if (!S.journal.length) {
     return html + `<div class="vide"><div class="grand">📓</div>Le journal est vide.<br>Notez ici ce que Mariam a fait, avec des photos.</div>`;
   }
+  if (mode === "theme") return bascule + (S.themeJournal != null ? vueAlbumTheme(S.themeJournal) : vueThemesJournal());
+
+  const entrees = S.journal.slice().sort((a, b) =>
+    b.date.localeCompare(a.date) || String(b.created_at || "").localeCompare(String(a.created_at || "")));
+  html = bascule + html;
   let dateCourante = "";
   entrees.forEach((e) => {
     if (e.date !== dateCourante) {
       dateCourante = e.date;
       html += `<div class="date-groupe">${dateLongue(e.date)}</div>`;
     }
-    const photos = (e.photos || []).map((c) =>
-      `<button type="button" class="ph" data-action="voir-photo" data-chemin="${esc(c)}">${S.photos[c] ? `<img src="${esc(S.photos[c])}" alt="" loading="lazy">` : ""}</button>`).join("");
+    const photos = htmlPhotosEntree(e, "entree:" + e.id);
+    const t = themeEntree(e);
     html += `<article class="carte entree">
       <div class="entree-tete">
+        ${t ? `<button type="button" class="chip chip-theme" data-action="ouvrir-theme-journal" data-cle="${esc(cleTheme(t))}">🗂️ ${esc(t)}</button>` : ""}
         ${e.domaine ? `<span class="chip">${esc(e.domaine)}</span>` : ""}
         <button type="button" class="btn-icone" data-action="modifier-entree" data-id="${e.id}" aria-label="Modifier">✏️</button>
       </div>
@@ -546,6 +591,64 @@ function vueJournal() {
     </article>`;
   });
   return html;
+}
+
+// Liste des thèmes, avec un aperçu des photos
+function vueThemesJournal() {
+  const groupes = groupesThemesJournal();
+  const sansTheme = groupes.length === 1 && groupes[0].cle === "";
+  return `<button type="button" class="btn-principal" data-action="nouvelle-entree">＋ Nouvelle entrée</button>
+    ${sansTheme ? `<div class="carte aide">Aucune entrée n'a encore de thème. Ouvrez une entrée (✏️) et remplissez « Thème » : par exemple « Le cycle de la plante ». Toutes les entrées du même thème seront réunies ici, dans l'ordre, comme un album.</div>` : ""}
+    <div class="themes-journal">${groupes.map((g) => {
+      const photos = g.entrees.flatMap((e) => e.photos || []);
+      const apercu = photos.slice(-4).map((c) => S.photos[c] ? `<img src="${esc(S.photos[c])}" alt="" loading="lazy">` : "<i></i>").join("");
+      const d1 = g.entrees[0].date, d2 = g.entrees[g.entrees.length - 1].date;
+      return `<button type="button" class="carte theme-journal ${g.cle ? "" : "sans"}" data-action="ouvrir-theme-journal" data-cle="${esc(g.cle)}">
+        ${apercu ? `<div class="apercu n${Math.min(photos.length, 4)}">${apercu}</div>` : `<div class="apercu vide-ap">🗂️</div>`}
+        <div class="tj-nom">${esc(g.nom)}</div>
+        <div class="tj-meta">${g.entrees.length} étape${g.entrees.length > 1 ? "s" : ""} · ${photos.length} photo${photos.length > 1 ? "s" : ""}<br>${d1 === d2 ? dateCourte(d1) : dateCourte(d1) + " → " + dateCourte(d2)}</div>
+      </button>`;
+    }).join("")}</div>`;
+}
+
+// Un thème : toutes ses entrées, de la plus ancienne à la plus récente
+function vueAlbumTheme(cle) {
+  const g = groupesThemesJournal().find((x) => x.cle === cle);
+  if (!g) { S.themeJournal = null; return vueThemesJournal(); }
+  const debut = new Date(g.entrees[0].date + "T12:00");
+  const nbPhotos = g.entrees.reduce((n, e) => n + (e.photos || []).length, 0);
+  const etapes = g.entrees.map((e, i) => {
+    const jours = Math.round((new Date(e.date + "T12:00") - debut) / 86400000);
+    return `<article class="etape">
+      <div class="etape-pastille">${i + 1}</div>
+      <div class="carte etape-corps">
+        <div class="entree-tete">
+          <span class="etape-date">${dateLongue(e.date)}${i ? ` · <b>J+${jours}</b>` : ""}</span>
+          <button type="button" class="btn-icone" data-action="modifier-entree" data-id="${e.id}" aria-label="Modifier">✏️</button>
+        </div>
+        ${e.titre && cleTheme(e.titre) !== g.cle ? `<h3>${esc(e.titre)}</h3>` : ""}
+        ${e.texte ? `<p>${esc(e.texte)}</p>` : ""}
+        ${(e.photos || []).length ? `<div class="photos grandes">${htmlPhotosEntree(e, "theme:" + g.cle)}</div>` : ""}
+      </div>
+    </article>`;
+  }).join("");
+  return `<button type="button" class="lien-retour" data-action="ouvrir-theme-journal" data-cle="__liste">‹ Tous les thèmes</button>
+    <h2 class="album-titre">${esc(g.nom)}</h2>
+    <div class="deux-boutons" style="margin-bottom:14px">
+      ${nbPhotos ? `<button type="button" class="btn-principal" data-action="diaporama-theme" data-cle="${esc(g.cle)}">▶ Voir l'enchaînement</button>` : ""}
+      <button type="button" class="btn-secondaire" data-action="nouvelle-etape" data-theme="${esc(g.cle ? g.nom : "")}">＋ Une étape</button>
+    </div>
+    <div class="frise">${etapes}</div>`;
+}
+
+// Toutes les photos d'une liste ("entree:<id>" ou "theme:<clé>"), avec leur date
+function photosDeListe(liste) {
+  if (!liste) return [];
+  const [type, id] = [liste.slice(0, liste.indexOf(":")), liste.slice(liste.indexOf(":") + 1)];
+  let entrees = [];
+  if (type === "entree") entrees = S.journal.filter((e) => e.id === id);
+  if (type === "theme") { const g = groupesThemesJournal().find((x) => x.cle === id); entrees = g ? g.entrees : []; }
+  return entrees.flatMap((e) => (e.photos || []).map((c) => ({ chemin: c, legende: dateLongue(e.date) + (e.titre ? " · " + e.titre : "") })));
 }
 
 VUES.journal = () => vueJournal();
@@ -991,12 +1094,16 @@ function supprimerPhotosRetirees(avant, apres) {
 
 function formEntree(e, preRempli = {}) {
   const neuve = !e;
-  const v = e || { date: S.jour, titre: "", texte: "", domaine: "", photos: [], activite_id: null, ...preRempli };
+  const v = e || { date: S.jour, titre: "", texte: "", domaine: "", theme: "", photos: [], activite_id: null, ...preRempli };
+  if (neuve && !v.theme) v.theme = themeCalendrierDuJour(v.date);
 
   const html = `<form>
     <label class="champ"><span>Date</span><input type="date" name="date" required value="${v.date}"></label>
     <label class="champ"><span>Titre</span>
       <input name="titre" value="${esc(v.titre)}" placeholder="Ex. : Atelier : les couleurs en arabe"></label>
+    <label class="champ"><span>Thème (pour réunir les photos)</span>
+      <input name="theme" list="liste-themes-journal" value="${esc(v.theme || "")}" placeholder="Ex. : Le cycle de la plante">
+      <datalist id="liste-themes-journal">${suggestionsThemes().map((t) => `<option value="${esc(t)}">`).join("")}</datalist></label>
     <label class="champ"><span>Domaine (facultatif)</span>
       <input name="domaine" list="liste-domaines" value="${esc(v.domaine)}" placeholder="Ex. : Nombres">${listeDomaines()}</label>
     <label class="champ"><span>Ce qu'elle a fait, ce qu'on a remarqué</span>
@@ -1025,13 +1132,23 @@ function formEntree(e, preRempli = {}) {
           domaine: form.domaine.value.trim(),
           texte: form.texte.value.trim(),
           photos: chemins,
+          theme: form.theme.value.trim(),
         };
-        if (neuve) {
-          await db.ajouter("journal", [{ id: nouvelId(), ...valeurs, activite_id: v.activite_id || null, auteur: S.prenom }]);
-        } else {
-          await db.modifier("journal", e.id, valeurs);
-          supprimerPhotosRetirees(e.photos, chemins);
+        // Si la base n'a pas encore la colonne « theme » (fichier v12), on enregistre sans
+        const sansTheme = (err) => /theme/i.test(messageErreur(err) || "") && /column|colonne|schema/i.test(messageErreur(err) || "");
+        let themeIgnore = false;
+        const ecrire = async (vals) => {
+          if (neuve) await db.ajouter("journal", [{ id: nouvelId(), ...vals, activite_id: v.activite_id || null, auteur: S.prenom }]);
+          else await db.modifier("journal", e.id, vals);
+        };
+        try { await ecrire(valeurs); }
+        catch (err) {
+          if (!sansTheme(err)) throw err;
+          delete valeurs.theme; themeIgnore = true;
+          await ecrire(valeurs);
         }
+        if (!neuve) supprimerPhotosRetirees(e.photos, chemins);
+        if (themeIgnore) setTimeout(() => toast("Thème pas enregistré : il faut faire le Run du fichier v12 dans Supabase."), 1800);
         await recharger("journal");
         fermerFeuille();
         S.vue = "journal";
@@ -1055,13 +1172,38 @@ function formEntree(e, preRempli = {}) {
   });
 }
 
-function voirPhoto(chemin) {
-  const src = S.photos[chemin];
-  if (!src) return;
+function voirPhoto(chemin, liste) {
+  let photos = photosDeListe(liste).filter((p) => S.photos[p.chemin]);
+  if (!photos.length) photos = S.photos[chemin] ? [{ chemin, legende: "" }] : [];
+  if (!photos.length) return;
+  let i = Math.max(0, photos.findIndex((p) => p.chemin === chemin));
   const v = document.createElement("div");
   v.className = "visionneuse";
-  v.innerHTML = `<img src="${esc(src)}" alt="">`;
-  v.addEventListener("click", () => v.remove());
+  v.innerHTML = `<img alt=""><div class="vis-legende"></div>
+    ${photos.length > 1 ? `<button type="button" class="vis-fleche g" data-sens="-1" aria-label="Précédente">‹</button>
+    <button type="button" class="vis-fleche d" data-sens="1" aria-label="Suivante">›</button><div class="vis-compte"></div>` : ""}
+    <button type="button" class="vis-fermer" aria-label="Fermer">✕</button>`;
+  const img = $("img", v);
+  function montrer() {
+    img.src = S.photos[photos[i].chemin];
+    $(".vis-legende", v).textContent = photos[i].legende || "";
+    const c = $(".vis-compte", v); if (c) c.textContent = (i + 1) + " / " + photos.length;
+  }
+  const aller = (d) => { i = (i + d + photos.length) % photos.length; montrer(); };
+  v.addEventListener("click", (ev) => {
+    const f = ev.target.closest(".vis-fleche");
+    if (f) { aller(Number(f.dataset.sens)); return; }
+    if (ev.target === img && photos.length > 1) { aller(1); return; }
+    v.remove();
+  });
+  let x0 = null;
+  v.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  v.addEventListener("touchend", (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 50) { e.preventDefault(); aller(dx < 0 ? 1 : -1); }
+  });
+  montrer();
   document.body.append(v);
 }
 
@@ -1317,10 +1459,22 @@ const ACTIONS = {
   // Journal
   "nouvelle-entree": () => formEntree(null, { date: S.vue === "calendrier" ? S.jour : aujourdhui() }),
   "modifier-entree": (el) => formEntree(S.journal.find((e) => e.id === el.dataset.id)),
-  "voir-photo": (el) => voirPhoto(el.dataset.chemin),
+  "voir-photo": (el) => voirPhoto(el.dataset.chemin, el.dataset.liste),
 
   // Compétences
   "langue-comp": (el) => { S.langueComp = el.value; S.filtre = "tous"; afficher(); },
+  "mode-journal": (el) => { S.modeJournal = el.value; S.themeJournal = null; afficher(); },
+  "ouvrir-theme-journal": (el) => {
+    S.modeJournal = "theme";
+    S.themeJournal = el.dataset.cle === "__liste" ? null : el.dataset.cle;
+    if (S.vue !== "journal") S.vue = "journal";
+    afficher(); window.scrollTo(0, 0);
+  },
+  "diaporama-theme": (el) => {
+    const p = photosDeListe("theme:" + el.dataset.cle).find((x) => S.photos[x.chemin]);
+    if (p) voirPhoto(p.chemin, "theme:" + el.dataset.cle);
+  },
+  "nouvelle-etape": (el) => formEntree(null, { date: aujourdhui(), theme: el.dataset.theme || "" }),
   filtre: (el) => { S.filtre = S.filtre === el.dataset.niveau ? "tous" : el.dataset.niveau; afficher(); },
   competence: (el) => ficheCompetence(el.dataset.id),
   "nouvelle-competence": () => formNouvelleCompetence(),

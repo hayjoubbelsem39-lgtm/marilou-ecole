@@ -759,3 +759,35 @@ html.sans-defilement, html.sans-defilement body { overflow: hidden; }
 .import-son .taille { font-size: .75rem; color: var(--doux); flex: none; }
 .son-suppr { flex: none; width: 40px; height: 40px; border-radius: 50%; font-size: 1.05rem; opacity: .55; display: flex; align-items: center; justify-content: center; }
 .son-suppr:active { opacity: 1; background: #fde3e3; }
+
+/* ---------- Journal par thème ---------- */
+.chip-theme { background: var(--principal-pale, #e3f0eb); color: var(--principal); font-weight: 600; border: 0; }
+.themes-journal { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.theme-journal { display: flex; flex-direction: column; text-align: left; padding: 8px; gap: 6px; }
+.theme-journal.sans { opacity: .75; }
+.theme-journal .apercu { aspect-ratio: 1; border-radius: 12px; overflow: hidden; display: grid; gap: 2px; background: var(--fond, #f3f1ec); }
+.theme-journal .apercu.n2, .theme-journal .apercu.n3, .theme-journal .apercu.n4 { grid-template-columns: 1fr 1fr; }
+.theme-journal .apercu.n3 img:first-child { grid-row: span 2; }
+.theme-journal .apercu img { width: 100%; height: 100%; object-fit: cover; display: block; min-height: 0; }
+.theme-journal .apercu.vide-ap { display: flex; align-items: center; justify-content: center; font-size: 2.4rem; }
+.tj-nom { font-weight: 700; font-size: .98rem; line-height: 1.25; padding: 0 4px; }
+.tj-meta { font-size: .78rem; color: var(--doux); padding: 0 4px 4px; }
+.lien-retour { color: var(--principal); font-weight: 600; padding: 6px 0; margin-top: 4px; }
+.album-titre { font-size: 1.4rem; margin: 4px 0 12px; }
+.frise { position: relative; padding-left: 34px; }
+.frise::before { content: ""; position: absolute; left: 13px; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--principal); opacity: .25; }
+.etape { position: relative; margin-bottom: 14px; }
+.etape-pastille { position: absolute; left: -34px; top: 10px; width: 28px; height: 28px; border-radius: 50%; background: var(--principal); color: #fff;
+  font-weight: 700; font-size: .85rem; display: flex; align-items: center; justify-content: center; }
+.etape-corps { margin: 0; }
+.etape-date { font-size: .85rem; color: var(--doux); }
+.etape-date b { color: var(--principal); }
+.photos.grandes { grid-template-columns: 1fr 1fr; }
+.visionneuse { flex-direction: column; }
+.visionneuse img { max-height: calc(100% - 50px); }
+.vis-legende { color: #fff; font-size: .9rem; margin-top: 10px; text-align: center; opacity: .9; min-height: 1.2em; }
+.vis-fleche { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,.18);
+  color: #fff; font-size: 2rem; line-height: 1; padding-bottom: 4px; }
+.vis-fleche.g { left: 8px; } .vis-fleche.d { right: 8px; }
+.vis-compte { position: absolute; top: calc(14px + var(--haut, 0px)); left: 50%; transform: translateX(-50%); color: #fff; font-size: .85rem; opacity: .8; }
+.vis-fermer { position: absolute; top: calc(8px + var(--haut, 0px)); right: 10px; width: 44px; height: 44px; color: #fff; font-size: 1.3rem; }
